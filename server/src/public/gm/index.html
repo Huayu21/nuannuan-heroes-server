@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>暖暖英雄传 GM 管理台</title>
+    <script src="/gm/vendor/tailwind.browser.js"></script>
+    <script src="/gm/vendor/vue.global.prod.js"></script>
+    <style>[v-cloak] { display: none; }</style>
+    <style type="text/tailwindcss">
+        .gm-card { @apply bg-white rounded-lg border border-slate-200 p-4 space-y-3; }
+        .gm-input { @apply border border-slate-300 rounded px-2 py-1 text-sm bg-white; }
+        .gm-button { @apply bg-slate-700 text-white rounded px-3 py-1 text-sm hover:bg-slate-600 disabled:opacity-40; }
+        .gm-danger { @apply bg-red-700 text-white rounded px-3 py-1 text-sm hover:bg-red-600; }
+        .gm-link { @apply text-sky-700 hover:underline text-left; }
+        .gm-title { @apply font-semibold text-slate-800; }
+        .gm-label { @apply text-xs text-slate-500; }
+        .gm-row { @apply flex flex-wrap items-end gap-2; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-900">
+<div id="app" v-cloak class="max-w-6xl mx-auto p-4 space-y-4">
+    <header class="flex items-center gap-2">
+        <h1 class="text-lg font-bold mr-4">暖暖英雄传 GM 管理台</h1>
+        <button v-for="entry in tabs" :key="entry.id" class="px-3 py-1 rounded text-sm" :class="tab === entry.id ? 'bg-slate-700 text-white' : 'bg-white border border-slate-300'" @click="tab = entry.id">{{ entry.label }}</button>
+    </header>
+
+    <p v-if="errorText" class="bg-red-50 border border-red-200 text-red-800 rounded px-3 py-2 text-sm">{{ errorText }}</p>
+
+    <!-- sn -->
+    <div v-show="tab === 'sn'" class="grid md:grid-cols-2 gap-4">
+        <section class="gm-card">
+            <div class="gm-row">
+                <h2 class="gm-title mr-auto">账号列表</h2>
+                <input class="gm-input" v-model="snFilter" placeholder="筛选 SN / 家族名">
+                <button class="gm-button" @click="loadAccounts">刷新</button>
+            </div>
+            <div class="max-h-96 overflow-auto text-sm">
+                <table class="w-full">
+                    <thead><tr class="text-left text-slate-500"><th>SN</th><th>家族名</th><th>角色数</th></tr></thead>
+                    <tbody>
+                        <tr v-for="account in filteredAccounts" :key="account.sn" class="border-t border-slate-100">
+                            <td><button class="gm-link" @click="openAccount(account.sn)">{{ account.sn }}</button></td>
+                            <td>{{ account.familyName }}</td>
+                            <td>{{ account.charCount }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <div class="space-y-4">
+            <section class="gm-card">
+                <h2 class="gm-title">新建账号</h2>
+                <div class="gm-row">
+                    <label><span class="gm-label block">SN</span><input class="gm-input w-32" v-model="newAccount.sn" inputmode="numeric" maxlength="9" placeholder="000001001"></label>
+                    <label title="账号下有角色时必填；留空则玩家首次登录时自行设置"><span class="gm-label block">二级密码</span><input class="gm-input w-32" v-model="newAccount.secondPassword" :required="newAccount.chars.length > 0"></label>
+                </div>
+                <div class="space-y-2 border border-slate-200 rounded p-2">
+                    <div class="gm-row">
+                        <span class="gm-label" title="按选角顺序排列；第一个角色决定家族名。无行 = 无角色的账号">角色</span>
+                        <button class="gm-button" title="添加角色" @click="addNewAccountChar">+</button>
+                    </div>
+                    <div v-for="(row, index) in newAccount.chars" :key="row.id" class="gm-row">
+                        <label><span class="gm-label block">角色名</span><input class="gm-input w-40" v-model="row.name"></label>
+                        <label><span class="gm-label block">职业</span>
+                            <select class="gm-input" v-model="row.classId"><option :value="null" disabled>请选择职业</option><option v-for="charClass in newCharClasses" :key="charClass.classId" :value="charClass.classId">{{ classLabel(charClass.classId) }}</option></select>
+                        </label>
+                        <button class="gm-danger" title="移除此角色" @click="removeNewAccountChar(index)">-</button>
+                    </div>
+                </div>
+                <div class="flex justify-end">
+                    <button class="gm-button" :disabled="!isNewAccountValid" @click="addAccount">添加</button>
+                </div>
+            </section>
+
+            <section v-if="account" class="gm-card">
+                <h2 class="gm-title">账号 {{ account.sn }}</h2>
+                <div class="gm-row">
+                    <label title="留空 = 无：将由下一个创建的角色命名（使用其自身名称）"><span class="gm-label block">家族名</span><input class="gm-input w-40" v-model="accountEdit.familyName" placeholder="（无）"></label>
+                    <label :title="account.chars.length > 0 ? '必填：该账号已有角色' : '留空 = 玩家将在下次登录时自行设置'"><span class="gm-label block">二级密码</span><input class="gm-input w-32" v-model="accountEdit.secondPassword" :required="account.chars.length > 0"></label>
+                    <label title="账号的 nPoint，0 ~ 4294967295"><span class="gm-label block">nPoint</span><input class="gm-input w-32" type="number" min="0" max="4294967295" step="1" v-model.number="accountEdit.nexonCash"></label>
+                    <label title="账号的第二货币（Gold_2nd），0 ~ 4294967295"><span class="gm-label block">第二货币</span><input class="gm-input w-32" type="number" min="0" max="4294967295" step="1" v-model.number="accountEdit.gold2nd"></label>
+                    <button class="gm-button" :disabled="!isAccountEditValid" @click="saveAccount">保存</button>
+                </div>
+                <ul class="text-sm space-y-1">
+                    <li v-for="char in account.chars" :key="char.charId"><button class="gm-link" @click="openChar(char.charId)">{{ char.name }}</button> <span class="text-slate-500">{{ classLabel(char.classId) }} {{ char.level }} 级（{{ char.charId }}）</span></li>
+                </ul>
+                <div class="gm-row">
+                    <button class="gm-button" :disabled="!account.chars.length" title="发送到账号邮箱：该账号的所有角色均可领取；由第一个角色生成物品" @click="mailToAccount(account)">向该账号发邮件</button>
+                </div>
+                <h3 class="gm-title text-sm">账号邮箱 <span class="gm-label">修改会立即发送到该账号当前选中的角色</span></h3>
+                <ul class="text-sm space-y-1 max-h-96 overflow-auto">
+                    <li v-for="mail in accountMails" :key="mail.mailId" class="border-t border-slate-100 pt-1 space-y-1">
+                        <div class="gm-row">
+                            <span class="font-medium mr-auto">{{ mail.title }} <span class="gm-label font-normal"> {{ mail.mailId }}，{{ dateText(mail.sentAt) }}{{ mail.isReceived ? "，已领取" : "" }}</span></span>
+                            <button class="gm-danger" @click="deleteMail(mail.mailId)">删除邮件</button>
+                        </div>
+                        <div class="text-slate-600">{{ mail.content }}</div>
+                        <char-item-form v-for="entry in mail.items" :key="entry.itemId" :entry="entry" @save="(itemId, val) => saveMailItem(mail.mailId, itemId, val)" @delete="itemId => deleteMailItem(mail.mailId, itemId)"></char-item-form>
+                    </li>
+                </ul>
+                <div class="gm-row">
+                    <label><span class="gm-label block">新角色名</span><input class="gm-input w-40" v-model="newChar.name"></label>
+                    <label><span class="gm-label block">职业</span>
+                        <select class="gm-input" v-model="newChar.classId"><option :value="null" disabled>请选择职业</option><option v-for="charClass in newCharClasses" :key="charClass.classId" :value="charClass.classId">{{ classLabel(charClass.classId) }}</option></select>
+                    </label>
+                    <button class="gm-button" :disabled="!isNewCharValid" @click="addChar">添加角色</button>
+                </div>
+                <p v-if="!canAddChar" class="gm-label">请先保存二级密码，再添加角色。</p>
+                <details v-if="newChar.classId !== null" class="text-sm">
+                    <summary class="gm-label cursor-pointer">角色模板（JSON）</summary>
+                    <pre class="text-xs bg-slate-50 p-2 overflow-auto">{{ pretty(charTemplateOf(newChar.classId)) }}</pre>
+                </details>
+            </section>
+        </div>
+
+        <section v-if="account && sharedItems" class="gm-card md:col-span-2">
+            <h2 class="gm-title">共享仓库 <span class="gm-label">按页签与格子顺序列出账号共享仓库；修改会在账号下次读取数据表时生效。此处不提供新增：物品放置没有账号页签</span></h2>
+            <p v-if="!sharedItems.length" class="text-sm text-slate-500">暂无物品。</p>
+            <char-item-form v-for="entry in sharedItems" :key="entry.itemId" :entry="entry" @save="saveSharedItem" @delete="deleteSharedItem"></char-item-form>
+        </section>
+    </div>
+
+    <!-- char -->
+    <div v-show="tab === 'char'" class="grid md:grid-cols-2 gap-4">
+        <section class="gm-card">
+            <div class="gm-row">
+                <h2 class="gm-title mr-auto">查找角色</h2>
+                <input class="gm-input" v-model="charSearch" placeholder="角色名开头" @keyup.enter="findChars">
+                <button class="gm-button" @click="findChars">搜索</button>
+            </div>
+            <ul class="text-sm space-y-1 max-h-96 overflow-auto">
+                <li v-for="char in charMatches" :key="char.charId"><button class="gm-link" @click="openChar(char.charId)">{{ char.name }}</button> <span class="text-slate-500">{{ classLabel(char.classId) }} {{ char.level }} 级 SN {{ char.sn }}</span></li>
+            </ul>
+        </section>
+
+        <section v-if="char" class="gm-card">
+            <h2 class="gm-title">{{ char.name }} <span class="gm-label">{{ char.charId }}，SN {{ char.sn }}，{{ classLabel(char.classId) }}</span></h2>
+            <div class="gm-row">
+                <label><span class="gm-label block">名称</span><input class="gm-input w-40" v-model="charEdit.name"></label>
+                <label><span class="gm-label block">等级</span><input class="gm-input w-20" type="number" v-model.number="charEdit.level"></label>
+                <label><span class="gm-label block">经验</span><input class="gm-input w-28" type="number" v-model.number="charEdit.exp"></label>
+                <label><span class="gm-label block">AP</span><input class="gm-input w-24" type="number" v-model.number="charEdit.ap"></label>
+                <label><span class="gm-label block">阵营</span><select class="gm-input" v-model.number="charEdit.vocation"><option :value="-1">无</option><option :value="0">圣骑士（光明）</option><option :value="1">黑暗骑士（黑暗）</option></select></label>
+            </div>
+            <div class="gm-row">
+                <button class="gm-button" @click="saveChar">保存</button>
+                <button class="gm-button" @click="mailToChar(char)">向该角色发邮件</button>
+                <button class="gm-danger ml-auto" @click="deleteChar">删除角色</button>
+            </div>
+            <div class="gm-row">
+                <span class="gm-label">发放给此角色</span>
+                <button v-for="grant in meta.charGrants" :key="grant.key" class="gm-button" @click="applyCharGrant(grant.key)">{{ grantLabel(grant) }}</button>
+            </div>
+            <div class="gm-row">
+                <span class="gm-label">表情窗测试（仅在线有效）</span>
+                <button class="gm-button" @click="sendEmotionTrigger('battle_pass_record')">战令记录</button>
+            </div>
+            <h3 class="gm-title text-sm">邮箱 <span class="gm-label">角色在线时，修改会立即生效</span></h3>
+            <ul class="text-sm space-y-1 max-h-96 overflow-auto">
+                <li v-for="mail in charMails" :key="mail.mailId" class="border-t border-slate-100 pt-1 space-y-1">
+                    <div class="gm-row">
+                        <span class="font-medium mr-auto">{{ mail.title }} <span class="gm-label font-normal"> {{ mail.mailId }}，{{ dateText(mail.sentAt) }}{{ mail.isReceived ? "，已领取" : "" }}</span></span>
+                        <button class="gm-danger" @click="deleteMail(mail.mailId)">删除邮件</button>
+                    </div>
+                    <div class="text-slate-600">{{ mail.content }}</div>
+                    <char-item-form v-for="entry in mail.items" :key="entry.itemId" :entry="entry" @save="(itemId, val) => saveMailItem(mail.mailId, itemId, val)" @delete="itemId => deleteMailItem(mail.mailId, itemId)"></char-item-form>
+                </li>
+            </ul>
+        </section>
+
+        <section v-if="char && charGuild" class="gm-card md:col-span-2">
+            <h2 class="gm-title">公会 <span class="gm-label">未加入任何公会的角色加入时不会获得任何默认内容；客户端将在下次加载世界时显示公会信息</span></h2>
+            <p v-if="charGuild.guild" class="text-sm">公会：<b>{{ charGuild.guild.name }}</b> <span class="gm-label">（{{ charGuild.guild.guildId }}，{{ guildRankLabel(charGuild.rank) }}{{ charGuild.title ? '，' + charGuild.title : '' }}）</span></p>
+            <div v-else class="gm-row">
+                <label><span class="gm-label block">公会</span><select class="gm-input" v-model="guildJoin.guildId"><option v-for="entry in guilds" :key="entry.guildId" :value="entry.guildId">{{ entry.name }}（Lv{{ entry.level }}，{{ entry.memberCount }} 名成员）</option></select></label>
+                <label><span class="gm-label block">职位</span><select class="gm-input" v-model="guildJoin.rank"><option v-for="entry in meta?.guildRanks ?? []" :key="entry.rank" :value="entry.rank">{{ guildRankLabel(entry.rank) }}</option></select></label>
+                <label><span class="gm-label block">头衔</span><input class="gm-input w-40" v-model="guildJoin.title"></label>
+                <button class="gm-button" :disabled="!guildJoin.guildId || guildJoin.rank === null" @click="joinGuild">加入</button>
+                <button class="gm-button ml-auto" @click="loadGuilds">重新加载公会</button>
+            </div>
+        </section>
+
+        <section v-if="char && baseItems" class="gm-card md:col-span-2">
+            <h2 class="gm-title">基础外观 <span class="gm-label">已登录角色将在下次进入选角界面时看到变化</span></h2>
+            <base-item-form v-for="entry in baseItems.items" :key="entry.itemId" :entry="entry" :limits="baseItems.bodyTemplate.limits" @save="saveBaseItem"></base-item-form>
+        </section>
+
+        <section v-if="char && charItems" class="gm-card md:col-span-2">
+            <div class="gm-row">
+                <h2 class="gm-title mr-auto">物品 <span class="gm-label">按背包顺序列出角色持有的物品；修改会在角色下次读取数据表时生效</span></h2>
+                <button class="gm-button" title="添加一行" @click="addCharItemForm">+</button>
+            </div>
+            <p v-if="charItemNotice" class="bg-green-50 border border-green-200 text-green-800 rounded px-3 py-2 text-sm">{{ charItemNotice }}</p>
+            <div v-if="charItemForms.length" class="bg-sky-50 border border-sky-200 rounded-lg p-3 space-y-2">
+                <h3 class="gm-title text-sm">添加物品 <span class="gm-label">保存时会按常规格子规则全部添加或全部不添加，绑定状态以各行的“绑定”勾选为准</span></h3>
+                <item-form v-for="(form, index) in charItemForms" :key="form.id" :form="form" :index="index" :meta="meta" :receiver="char" :body-template="charBodyTemplate" has-red-remove @remove="removeCharItemForm(index)"></item-form>
+                <ul v-if="charItemProblems.length" class="bg-red-50 border border-red-200 text-red-800 rounded px-3 py-2 text-sm">
+                    <li v-for="problem in charItemProblems" :key="problem">{{ problem }}</li>
+                </ul>
+                <div class="gm-row">
+                    <button class="gm-button" :disabled="isSavingCharItems" @click="saveCharItemForms">保存</button>
+                </div>
+            </div>
+            <p v-if="!charItems.length" class="text-sm text-slate-500">暂无物品。</p>
+            <char-item-form v-for="entry in charItems" :key="entry.itemId" :entry="entry" @save="saveCharItem" @delete="deleteCharItem"></char-item-form>
+        </section>
+    </div>
+
+    <!-- mail -->
+    <div v-show="tab === 'mail'" class="space-y-4">
+        <section class="gm-card">
+            <h2 class="gm-title">收件人</h2>
+            <div class="gm-row">
+                <input class="gm-input" v-model="receiverSearch" placeholder="角色名开头" @keyup.enter="findReceivers">
+                <button class="gm-button" @click="findReceivers">搜索</button>
+                <span v-if="receiver" class="text-sm">已选：<b>{{ receiver.name }}</b> <span class="gm-label">{{ classLabel(receiver.classId) }}（{{ receiver.charId }}），SN {{ receiver.sn }}</span></span>
+            </div>
+            <div class="gm-row">
+                <label><span class="gm-label block">邮箱</span>
+                    <select class="gm-input" v-model="mail.box">
+                        <option value="char">角色邮箱（仅此角色）</option>
+                        <option value="account">账号邮箱（SN {{ receiver?.sn ?? "" }}，该账号下所有角色）</option>
+                    </select>
+                </label>
+                <span v-if="mail.box === 'account'" class="gm-label">由该账号的第一个角色生成物品</span>
+            </div>
+            <ul class="text-sm flex flex-wrap gap-x-4 gap-y-1">
+                <li v-for="char in receiverMatches" :key="char.charId"><button class="gm-link" @click="pickReceiver(char)">{{ char.name }}</button> <span class="gm-label">{{ classLabel(char.classId) }} {{ char.level }} 级</span></li>
+            </ul>
+        </section>
+
+        <section class="gm-card">
+            <h2 class="gm-title">邮件内容</h2>
+            <label class="block"><span class="gm-label block">标题</span><input class="gm-input w-full" v-model="mail.title"></label>
+            <label class="block"><span class="gm-label block">内容</span><textarea class="gm-input w-full" rows="3" v-model="mail.content"></textarea></label>
+        </section>
+
+        <item-form v-for="(form, index) in mail.forms" :key="form.id" :form="form" :index="index" :meta="meta" :receiver="receiver" :body-template="bodyTemplate" @remove="mail.forms.splice(index, 1)"></item-form>
+
+        <div class="gm-row">
+            <button class="gm-button" :disabled="mail.forms.length >= itemsPerMail" @click="addItemForm">添加物品（{{ mail.forms.length }} / {{ itemsPerMail }}）</button>
+            <button class="gm-button" @click="previewMail">查看 JSON</button>
+            <button class="gm-button ml-auto" :disabled="!receiver" @click="sendMail">发送</button>
+        </div>
+    </div>
+
+    <!-- sender: the chat tab and the GM tab -->
+        <section v-show="senderTabs.includes(tab)" class="gm-card">
+            <h2 class="gm-title">发送者</h2>
+            <div class="gm-row">
+                <input class="gm-input" v-model="chat.search" placeholder="角色名开头" @keyup.enter="findChatSenders">
+                <button class="gm-button" @click="findChatSenders">搜索</button>
+                <span v-if="chat.sender" class="text-sm">发送者：<b>{{ chat.sender.name }}</b> <span class="gm-label">（{{ chat.sender.charId }}）</span></span>
+            </div>
+            <ul class="text-sm flex flex-wrap gap-x-4 gap-y-1">
+                <li v-for="entry in chat.matches" :key="entry.charId"><button class="gm-link" @click="chat.sender = entry">{{ entry.name }}</button> <span class="gm-label">{{ classLabel(entry.classId) }} {{ entry.level }} 级</span></li>
+            </ul>
+            <label class="block"><span class="gm-label block">消息内容</span><input class="gm-input w-full" v-model="chat.message"></label>
+        </section>
+
+    <!-- chat -->
+    <div v-show="tab === 'chat'" class="space-y-4">
+        <section class="gm-card">
+            <h2 class="gm-title">频道聊天</h2>
+            <div class="gm-row">
+                <label><span class="gm-label block">目标频道</span><input class="gm-input w-28" v-model="chat.channel"></label>
+                <button class="gm-button" :disabled="!chat.sender" @click="sendSay">发送到频道</button>
+            </div>
+        </section>
+
+        <section class="gm-card">
+            <h2 class="gm-title">悄悄话</h2>
+            <div class="gm-row">
+                <input class="gm-input" v-model="chat.targetSearch" placeholder="目标名称开头" @keyup.enter="findChatTargets">
+                <button class="gm-button" @click="findChatTargets">搜索</button>
+                <span v-if="chat.target" class="text-sm">目标：<b>{{ chat.target.name }}</b> <span class="gm-label">（{{ chat.target.charId }}）</span></span>
+                <button class="gm-button ml-auto" :disabled="!chat.sender || !chat.target" @click="sendWhisper">发送悄悄话</button>
+            </div>
+            <ul class="text-sm flex flex-wrap gap-x-4 gap-y-1">
+                <li v-for="entry in chat.targetMatches" :key="entry.charId"><button class="gm-link" @click="chat.target = entry">{{ entry.name }}</button> <span class="gm-label">{{ classLabel(entry.classId) }} {{ entry.level }} 级</span></li>
+            </ul>
+            <p class="gm-label">目标必须在线</p>
+        </section>
+    </div>
+
+    <!-- GM -->
+    <div v-show="tab === 'world'" class="space-y-4">
+        <section class="gm-card">
+            <h2 class="gm-title">小喇叭（不消耗道具）</h2>
+            <div class="gm-row">
+                <label><span class="gm-label block">目标广播频道</span><input class="gm-input w-28" v-model="chat.megaphoneChannel"></label>
+                <button class="gm-button" :disabled="!chat.sender" @click="sendChannelMegaphone">频道小喇叭</button>
+                <button class="gm-button ml-auto" :disabled="!chat.sender" @click="sendWorldMegaphone">全服小喇叭（所有频道）</button>
+            </div>
+        </section>
+
+        <section class="gm-card">
+            <h2 class="gm-title">系统公告（发送给所有在线玩家，无需发送者）</h2>
+            <div class="gm-row">
+                <label class="flex-1"><span class="gm-label block">公告内容</span><input class="gm-input w-full" v-model="systemNotice.text" @keyup.enter="sendSystemNotice"></label>
+                <button class="gm-button" :disabled="!systemNotice.text.trim()" @click="sendSystemNotice">发送</button>
+            </div>
+            <p v-if="systemNotice.outcome" class="text-sm">{{ systemNotice.outcome }}</p>
+        </section>
+
+        <section class="gm-card">
+            <h2 class="gm-title">温泉粉（不消耗道具，发送者即所有者）</h2>
+            <div class="gm-row">
+                <label><span class="gm-label block">目标频道</span><input class="gm-input w-28" v-model="chat.hotSpringChannel"></label>
+                <label><span class="gm-label block">温泉粉</span><select class="gm-input" v-model="chat.hotSpringPowder"><option v-for="powder in meta?.hotSpringPowders ?? []" :key="powder.itemClass" :value="powder.itemClass">{{ powder.name || powder.itemClass }}（{{ powder.itemClass }}，Lv{{ powder.effectLevel }}，{{ powder.bathTimeSec }} 秒）</option></select></label>
+                <button class="gm-button" :disabled="!chat.sender || !chat.hotSpringPowder" @click="pourHotSpring">泼洒</button>
+            </div>
+        </section>
+
+        <section class="gm-card">
+            <h2 class="gm-title">公会羽毛复活（不消耗羽毛，无战斗校验）</h2>
+            <div class="gm-row">
+                <label><span class="gm-label block">施法者名称</span><input class="gm-input" v-model.trim="featherCasterName"></label>
+                <label><span class="gm-label block">目标名称</span><input class="gm-input" v-model.trim="featherTargetName"></label>
+                <button class="gm-button" :disabled="featherCasterName === '' || featherTargetName === ''" @click="reviveByGuildFeather('guild_advanced_feather')">高级羽毛</button>
+                <button class="gm-button" :disabled="featherCasterName === '' || featherTargetName === ''" @click="reviveByGuildFeather('guild_highest_feather')">顶级羽毛</button>
+            </div>
+            <p v-if="featherRevive" class="text-sm">{{ featherLabel(featherRevive.featherClass) }}：{{ featherRevive.casterName }} → {{ featherRevive.targetName }}</p>
+        </section>
+    </div>
+
+    <!-- activity periods -->
+    <div v-show="tab === 'activity'" class="space-y-4">
+        <section class="gm-card">
+            <div class="gm-row">
+                <h2 class="gm-title mr-auto">活动周期 <span class="gm-label">一行表示一个活动的一个周期；时间均为 UTC+8。进行中：开始 &lt;= 当前 &lt; 结束；可领奖：开始 &lt;= 当前 &lt; 奖励截止。修改立即生效</span></h2>
+                <button class="gm-button" @click="loadActivityPeriods">刷新</button>
+            </div>
+            <div class="max-h-96 overflow-auto text-sm">
+                <table class="w-full">
+                    <thead><tr class="text-left text-slate-500"><th>ID</th><th>活动</th><th>db3 ID</th><th>开始</th><th>结束</th><th>奖励截止</th><th>进行中</th><th>可领奖</th><th></th></tr></thead>
+                    <tbody>
+                        <tr v-for="period in activityPeriods" :key="period.periodId" class="border-t border-slate-100">
+                            <td>{{ period.periodId }}</td>
+                            <td>{{ period.activityKey }}</td>
+                            <td>{{ period.db3Id === null ? "-" : period.db3Id }}</td>
+                            <td>{{ utc8Text(period.startedAt) }}</td>
+                            <td>{{ utc8Text(period.endedAt) }}</td>
+                            <td>{{ utc8Text(period.rewardEndedAt) }}</td>
+                            <td>{{ period.isRunning ? "是" : "" }}</td>
+                            <td>{{ period.isRewardable ? "是" : "" }}</td>
+                            <td class="whitespace-nowrap"><button class="gm-link mr-2" @click="editActivityPeriod(period)">编辑</button><button class="gm-link text-red-700" @click="deleteActivityPeriod(period.periodId)">删除</button></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="gm-card">
+            <h2 class="gm-title">{{ periodForm.periodId === null ? "新建周期" : "周期 " + periodForm.periodId }}</h2>
+            <div class="gm-row">
+                <label><span class="gm-label block">活动</span>
+                    <select class="gm-input" v-model="periodForm.activityKey"><option value="" disabled>请选择活动</option><option v-for="key in meta.activityKeys ?? []" :key="key" :value="key">{{ key }}</option></select>
+                </label>
+                <label title="该周期使用的 db3 行或版本；留空 = 该活动没有"><span class="gm-label block">db3 ID</span><input class="gm-input w-24" v-model="periodForm.db3Id" inputmode="numeric" placeholder="（无）"></label>
+                <label><span class="gm-label block">开始（UTC+8）</span><input class="gm-input" type="datetime-local" v-model="periodForm.startedAt"></label>
+                <label><span class="gm-label block">结束（UTC+8）</span><input class="gm-input" type="datetime-local" v-model="periodForm.endedAt"></label>
+                <label title="奖励与兑换的截止时间；不能早于结束时间（相同 = 无宽限）"><span class="gm-label block">奖励截止（UTC+8）</span><input class="gm-input" type="datetime-local" v-model="periodForm.rewardEndedAt"></label>
+            </div>
+            <div class="gm-row">
+                <button class="gm-button" @click="saveActivityPeriod">{{ periodForm.periodId === null ? "添加" : "保存" }}</button>
+                <button v-if="periodForm.periodId !== null" class="gm-button" @click="resetPeriodForm">改为新建周期</button>
+            </div>
+        </section>
+    </div>
+
+    <section class="gm-card">
+        <div class="gm-row">
+            <h2 class="gm-title mr-auto">结果（JSON）</h2>
+            <span class="gm-label">{{ result.title }}</span>
+        </div>
+        <pre class="text-xs bg-slate-50 p-2 overflow-auto max-h-96">{{ result.text }}</pre>
+    </section>
+</div>
+<script src="/gm/app.js"></script>
+</body>
+</html>

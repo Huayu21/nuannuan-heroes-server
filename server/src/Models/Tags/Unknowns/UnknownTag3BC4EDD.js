@@ -1,0 +1,3 @@
+export class UnknownTag3BC4EDD {
+    static GUID = "3BC4EDDA70F532B2BE985B0DFCCE867C";
+}

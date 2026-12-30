@@ -1,0 +1,575 @@
+{
+  "itemsPerMail": 5,
+  "categoryToKind": {
+    "WEAPON": "weapon",
+    "HELM": "armor",
+    "TUNIC": "armor",
+    "PANTS": "armor",
+    "GLOVES": "armor",
+    "BOOTS": "armor",
+    "SHIELD": "offhand",
+    "LARGESHIELD": "offhand",
+    "CASTLET": "offhand",
+    "GRANDTARGE": "offhand",
+    "SPELLBOOK": "offhand",
+    "RING": "accessory",
+    "EARRING": "accessory",
+    "BELT": "accessory",
+    "CHARM": "accessory",
+    "NECKLACE": "accessory",
+    "ARTIFACT": "artifact",
+    "RHOD": "artifact",
+    "BRACELET": "bracelet",
+    "INSIGNIA": "artifact",
+    "AVATAR_HELM": "avatar",
+    "AVATAR_TUNIC": "avatar",
+    "AVATAR_PANTS": "avatar",
+    "AVATAR_GLOVES": "avatar",
+    "AVATAR_BOOTS": "avatar",
+    "AVATAR_WEAPON": "avatar",
+    "AVATAR_WEAPON_SUB": "avatar",
+    "AVATAR_REAR": "avatar",
+    "AVATAR_TAIL": "avatar",
+    "AVATAR_PACK": "avatar",
+    "AVATAR_DOLL": "spirit_creature",
+    "HAIR": "hair",
+    "INNERARMOR": "inner",
+    "EYEBROW": "face_look",
+    "BEARD": "face_look",
+    "MAKEUP": "face_look",
+    "SCAR": "face_look",
+    "LENS": "face_look",
+    "FACEPAINTING": "painting",
+    "BODYPAINTING": "painting",
+    "BODYSHAPE": "bodyshape",
+    "BADGE": "badge",
+    "EPAULET": "badge",
+    "POTION": "consumable",
+    "FEATHER": "consumable",
+    "KIT": "consumable",
+    "MANA_GEM": "consumable",
+    "SCROLL": "consumable",
+    "SUBWEAPON": "consumable",
+    "TOWN_EFFECT": "consumable",
+    "SKILLBOOK": "consumable",
+    "RECIPESCROLL": "consumable",
+    "STORYSCROLL": "consumable",
+    "QUESTSCROLL": "consumable",
+    "TITLESCROLL": "consumable",
+    "PATTERN": "consumable",
+    "APPEARANCE": "consumable",
+    "HAIR_COLOR": "consumable",
+    "INNER_COLOR": "consumable",
+    "CLEANER": "consumable",
+    "ALCHEMIST_KIT": "consumable",
+    "PACKAGE": "box",
+    "AVATAR_PACKAGE": "box",
+    "AVATAR_SET": "box",
+    "GACHA_AVATAR": "box",
+    "GACHA_WEAPON": "box",
+    "ALCHEMIST_BOX": "box",
+    "RAREITEM": "material",
+    "CASHITEM": "material",
+    "ETC": "material",
+    "GARBAGE": "material",
+    "COMBINE_PART": "material",
+    "ERG": "material",
+    "SKILL_ENHANCE_STONE": "material",
+    "GEMSTONE": "material",
+    "BURNITEM": "material",
+    "CAPSULE": "capsule",
+    "OBJECT": "object",
+    "BULLET": "currency",
+    "DRESS_POINT": "currency"
+  },
+  "groups": {
+    "common": [
+      {
+        "key": "quantity",
+        "type": "int",
+        "default": 1,
+        "meaning": "pieces"
+      },
+      {
+        "key": "expires_at",
+        "type": "datetime",
+        "default": null,
+        "optional": true,
+        "meaning": "unix ms; default = none. db3 ItemClassInfo.ExpireIn (seconds) gives the usual length of timed classes"
+      }
+    ],
+    "durability": [
+      {
+        "key": "durability_max",
+        "type": "int",
+        "derived": true,
+        "meaning": "maximum durability; follows enhance_level"
+      },
+      {
+        "key": "durability",
+        "type": "int",
+        "meaning": "current durability"
+      }
+    ],
+    "colours": [
+      {
+        "key": "color_sets",
+        "type": "colourSets",
+        "meaning": "the item's colours; the first three are the visible ones",
+        "maxSets": 1
+      }
+    ],
+    "dyeSets": [
+      {
+        "key": "color_sets",
+        "type": "colourSets",
+        "maxSets": 5,
+        "meaning": "dye presets; COLOR_EX_0..4 seen"
+      },
+      {
+        "key": "color_set_idx",
+        "type": "int",
+        "default": 0,
+        "meaning": "set in use"
+      }
+    ],
+    "enhance": [
+      {
+        "key": "enhance_level",
+        "type": "int",
+        "default": 0,
+        "meaning": "+N; 0 = no attribute. enhance_kind follows the table: ENHANCE, or ENHANCE_ACC when the type is in EnhanceAccessoryInfo"
+      }
+    ],
+    "enchant": [
+      {
+        "key": "prefix_slots",
+        "type": "enchantList",
+        "default": [],
+        "maxEntries": 2,
+        "meaning": "the EnchantInfo EnchantClass of a prefix enchant per slot; EMPTY = an opened slot without an enchant"
+      },
+      {
+        "key": "prefix_idx",
+        "type": "int",
+        "default": 0,
+        "meaning": "prefix slot in use"
+      },
+      {
+        "key": "suffix_slots",
+        "type": "enchantList",
+        "default": [],
+        "maxEntries": 2,
+        "meaning": "the EnchantInfo EnchantClass of a suffix enchant per slot; EMPTY = an opened slot without an enchant"
+      },
+      {
+        "key": "suffix_idx",
+        "type": "int",
+        "default": 0,
+        "meaning": "suffix slot in use"
+      }
+    ],
+    "spirit": [
+      {
+        "key": "spirit_slots",
+        "type": "spiritList",
+        "default": [],
+        "maxEntries": 2,
+        "meaning": "spirit stones: [{ stat, amount (whole number, signed) }]"
+      },
+      {
+        "key": "spirit_idx",
+        "type": "int",
+        "default": 0,
+        "meaning": "spirit slot in use"
+      }
+    ],
+    "gearExtras": [
+      {
+        "key": "quality",
+        "type": "int",
+        "default": null,
+        "optional": true,
+        "meaning": "QualityStatInfo.Quality of the class QualityType"
+      },
+      {
+        "key": "antibind",
+        "type": "int",
+        "default": null,
+        "optional": true,
+        "meaning": "uses left of the anti-bind"
+      },
+      {
+        "key": "is_restored",
+        "type": "bool",
+        "default": null,
+        "optional": true,
+        "meaning": "restored item"
+      },
+      {
+        "key": "ability",
+        "type": "int",
+        "default": null,
+        "optional": true,
+        "meaning": "ability id"
+      }
+    ],
+    "refine": [
+      {
+        "key": "refine_order",
+        "type": "int",
+        "default": null,
+        "optional": true,
+        "meaning": "refine stage: an ItemTuningInfo Order of the class TuningGroup"
+      },
+      {
+        "key": "refine_stats",
+        "type": "statMap",
+        "default": {},
+        "meaning": "refined stat values: { IndependenceType: 0 to IncreaseValueMax } of the class TuningGroup"
+      }
+    ],
+    "gems": [
+      {
+        "key": "gem_kinds",
+        "type": "gemKindList",
+        "default": [],
+        "meaning": "the stone sockets of the bracelet: [{ gem_type, grade }]"
+      },
+      {
+        "key": "gem_stones",
+        "type": "gemStoneList",
+        "default": [],
+        "meaning": "a stone per socket: [{ socket_idx, grade (= the socket grade), gemstone_info_id (GemstoneInfo ID), stats: [{ stat, amount }] }]"
+      }
+    ],
+    "paint": [
+      {
+        "key": "x",
+        "type": "int",
+        "meaning": "paint x"
+      },
+      {
+        "key": "y",
+        "type": "int",
+        "meaning": "paint y"
+      },
+      {
+        "key": "rotation",
+        "type": "int",
+        "meaning": "rotation"
+      },
+      {
+        "key": "scale",
+        "type": "int",
+        "meaning": "size"
+      },
+      {
+        "key": "surface",
+        "type": "int",
+        "meaning": "body painting only",
+        "categories": [
+          "BODYPAINTING"
+        ]
+      },
+      {
+        "key": "clip",
+        "type": "int",
+        "meaning": "body painting only",
+        "categories": [
+          "BODYPAINTING"
+        ]
+      },
+      {
+        "key": "blend",
+        "type": "int",
+        "meaning": "body painting only",
+        "categories": [
+          "BODYPAINTING"
+        ]
+      }
+    ],
+    "body": [
+      {
+        "key": "body_shape_name",
+        "type": "text",
+        "default": "",
+        "meaning": "shape name in the bag"
+      },
+      {
+        "key": "skin",
+        "type": "colour",
+        "default": 16777215,
+        "meaning": "skin colour"
+      },
+      {
+        "key": "eye",
+        "type": "colour",
+        "default": 11000575,
+        "meaning": "eye colour"
+      },
+      {
+        "key": "eyebrow_type",
+        "type": "int",
+        "default": 3000,
+        "meaning": "eyebrow look"
+      },
+      {
+        "key": "eyebrow_color",
+        "type": "colour",
+        "default": 5194035,
+        "meaning": "eyebrow colour"
+      },
+      {
+        "key": "face_shininess",
+        "type": "int",
+        "default": 0,
+        "meaning": "face shine"
+      },
+      {
+        "key": "body_shininess",
+        "type": "int",
+        "default": 0,
+        "meaning": "body shine"
+      },
+      {
+        "key": "body_shape",
+        "type": "classSliders",
+        "meaning": "height, bust (classes that have it) and the class sliders"
+      }
+    ]
+  },
+  "kinds": {
+    "weapon": {
+      "groups": [
+        "common",
+        "durability",
+        "colours",
+        "enhance",
+        "enchant",
+        "spirit",
+        "gearExtras",
+        "refine"
+      ],
+      "quantityFixed": 1
+    },
+    "armor": {
+      "groups": [
+        "common",
+        "durability",
+        "colours",
+        "enhance",
+        "enchant",
+        "spirit",
+        "gearExtras",
+        "refine"
+      ],
+      "quantityFixed": 1
+    },
+    "offhand": {
+      "groups": [
+        "common",
+        "durability",
+        "colours",
+        "enhance",
+        "enchant",
+        "spirit",
+        "gearExtras"
+      ],
+      "quantityFixed": 1
+    },
+    "accessory": {
+      "groups": [
+        "common",
+        "colours",
+        "durability",
+        "enhance",
+        "enchant",
+        "spirit",
+        "gearExtras"
+      ],
+      "quantityFixed": 1
+    },
+    "artifact": {
+      "groups": [
+        "common",
+        "colours",
+        "durability",
+        "enchant",
+        "spirit",
+        "gearExtras"
+      ],
+      "quantityFixed": 1
+    },
+    "bracelet": {
+      "groups": [
+        "common",
+        "colours",
+        "durability",
+        "gems",
+        "gearExtras"
+      ],
+      "quantityFixed": 1
+    },
+    "avatar": {
+      "groups": [
+        "common",
+        "durability",
+        "dyeSets",
+        "gearExtras"
+      ],
+      "quantityFixed": 1,
+      "extra": [
+        {
+          "key": "stored_value",
+          "type": "text",
+          "default": null,
+          "optional": true,
+          "meaning": "clone avatar mark"
+        }
+      ]
+    },
+    "spirit_creature": {
+      "groups": [
+        "common",
+        "colours"
+      ],
+      "quantityFixed": 1
+    },
+    "hair": {
+      "groups": [
+        "common",
+        "colours"
+      ],
+      "quantityFixed": 1,
+      "extra": [
+        {
+          "key": "look",
+          "type": "int",
+          "meaning": "costume type shown"
+        },
+        {
+          "key": "hairtone_match",
+          "type": "int",
+          "default": null,
+          "optional": true,
+          "meaning": "hair tone"
+        }
+      ]
+    },
+    "inner": {
+      "groups": [
+        "common",
+        "colours"
+      ],
+      "quantityFixed": 1,
+      "extra": [
+        {
+          "key": "look",
+          "type": "int",
+          "meaning": "costume type shown"
+        }
+      ]
+    },
+    "face_look": {
+      "groups": [
+        "common",
+        "colours"
+      ],
+      "quantityFixed": 1,
+      "extra": [
+        {
+          "key": "look",
+          "type": "int",
+          "meaning": "costume type shown"
+        },
+        {
+          "key": "eyebrow_brightness",
+          "type": "int",
+          "default": -1,
+          "meaning": "-1 = none",
+          "categories": [
+            "EYEBROW"
+          ]
+        }
+      ]
+    },
+    "painting": {
+      "groups": [
+        "common",
+        "colours",
+        "paint"
+      ],
+      "quantityFixed": 1
+    },
+    "bodyshape": {
+      "groups": [
+        "common",
+        "body"
+      ],
+      "quantityFixed": 1,
+      "needsReceiverClass": true
+    },
+    "badge": {
+      "groups": [
+        "common",
+        "colours",
+        "enhance"
+      ],
+      "quantityFixed": 1
+    },
+    "consumable": {
+      "groups": [
+        "common"
+      ]
+    },
+    "material": {
+      "groups": [
+        "common"
+      ]
+    },
+    "box": {
+      "groups": [
+        "common"
+      ]
+    },
+    "capsule": {
+      "groups": [
+        "common"
+      ],
+      "extra": [
+        {
+          "key": "stored_value",
+          "type": "text",
+          "meaning": "the amount, e.g. AP"
+        }
+      ]
+    },
+    "pet_item": {
+      "groups": [
+        "common"
+      ],
+      "extra": [
+        {
+          "key": "stored_value",
+          "type": "text",
+          "default": null,
+          "optional": true,
+          "meaning": "mate_create_*: VALUE seen in db3 recipes (mate_create_hell_lady[VALUE:15]) and read by the client's use router"
+        }
+      ]
+    },
+    "object": {
+      "groups": [
+        "common",
+        "durability"
+      ],
+      "quantityFixed": 1
+    },
+    "currency": {
+      "groups": [
+        "common"
+      ]
+    }
+  }
+}

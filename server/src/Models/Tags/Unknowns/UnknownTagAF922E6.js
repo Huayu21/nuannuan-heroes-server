@@ -1,0 +1,3 @@
+export class UnknownTagAF922E6 {
+    static GUID = "AF922E60C07F3868A5C93BC1AE5259E4";
+}

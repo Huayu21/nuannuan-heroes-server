@@ -1,0 +1,15 @@
+; nexon_api_proxy.def - export the 7 real nexon_api_x64.dll exports.
+; Each name aliases its absolute-jump thunk (jmp qword ptr [rip+0]; dq target)
+; in the .xpfn section; targets are patched at DllMain after the origin DLL
+; (nexon_api_x64.original.dll) is resolved.
+; LIBRARY stays nexon_api_x64 = the deployment carrier name (deployed AS
+; nexon_api_x64.dll).
+LIBRARY nexon_api_x64
+EXPORTS
+    nxapi_get_client_token      = gThunk_nxapi_get_client_token
+    nxapi_get_product_id        = gThunk_nxapi_get_product_id
+    nxapi_get_product_ticket    = gThunk_nxapi_get_product_ticket
+    nxapi_init                  = gThunk_nxapi_init
+    nxapi_shutdown              = gThunk_nxapi_shutdown
+    nxcapi_get_product_ticket   = gThunk_nxcapi_get_product_ticket
+    nxcapi_init                 = gThunk_nxcapi_init

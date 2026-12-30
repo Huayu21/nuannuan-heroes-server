@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>暖暖英雄传 · GM 网页入口</title>
+<style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+        margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+        font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
+        background: radial-gradient(1200px 600px at 20% 0%, #1e3a5f 0%, #0f172a 45%, #0b1120 100%);
+        color: #e2e8f0; padding: 24px;
+    }
+    .card {
+        width: min(660px, 100%); background: rgba(15, 23, 42, .84); border: 1px solid rgba(148, 163, 184, .22);
+        border-radius: 18px; padding: 34px 36px 26px; box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
+    }
+    .badge { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: .08em; color: #7dd3fc; }
+    .badge::before { content: ""; width: 22px; height: 2px; background: #38bdf8; border-radius: 2px; }
+    h1 { margin: 10px 0 4px; font-size: 30px; letter-spacing: .04em; }
+    .sub { margin: 0 0 22px; color: #94a3b8; font-size: 14px; }
+    .status { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; background: rgba(30, 41, 59, .8); border: 1px solid rgba(148, 163, 184, .18); font-size: 14px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 0 4px rgba(245, 158, 11, .18); flex: none; }
+    .status.up .dot { background: #34d399; box-shadow: 0 0 0 4px rgba(52, 211, 153, .18); }
+    .status.down .dot { background: #f87171; box-shadow: 0 0 0 4px rgba(248, 113, 113, .18); }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 16px; border-radius: 12px; border: 1px solid rgba(148, 163, 184, .3); background: rgba(30, 41, 59, .7); color: #e2e8f0; font-size: 14px; text-decoration: none; cursor: pointer; transition: transform .12s ease, background .12s ease, border-color .12s ease; }
+    .btn:hover { background: rgba(51, 65, 85, .9); border-color: rgba(125, 211, 252, .55); transform: translateY(-1px); }
+    .btn.primary { grid-column: 1 / -1; background: linear-gradient(135deg, #0284c7, #2563eb); border-color: transparent; font-weight: 600; font-size: 15px; }
+    .btn.primary:hover { background: linear-gradient(135deg, #0ea5e9, #3b82f6); }
+    .btn.ghost { grid-column: 1 / -1; background: transparent; }
+    .btn[hidden] { display: none; }
+    .hint { margin: 16px 0 0; font-size: 13px; color: #94a3b8; line-height: 1.7; min-height: 22px; }
+    .hint b { color: #e2e8f0; font-weight: 600; }
+    .hint a { color: #7dd3fc; text-decoration: none; }
+    .hint a:hover { text-decoration: underline; }
+    details { margin-top: 18px; font-size: 13px; color: #94a3b8; }
+    summary { cursor: pointer; color: #7dd3fc; }
+    ol { margin: 10px 0 0; padding-left: 20px; line-height: 1.9; }
+    code { background: rgba(148, 163, 184, .14); padding: 1px 6px; border-radius: 6px; color: #cbd5e1; font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; }
+    .foot { margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(148, 163, 184, .15); font-size: 12px; color: #64748b; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<main class="card">
+    <span class="badge">Vindictus · 暖暖英雄传</span>
+    <h1>GM 管理台入口</h1>
+    <p class="sub">本页面用于检测本地服务端并打开 GM 管理台网页。</p>
+
+    <div class="status" id="status"><span class="dot"></span><span id="statusText">正在检测本地服务端（127.0.0.1:80）…</span></div>
+
+    <div class="actions">
+        <a class="btn primary" href="http://127.0.0.1/gm/index.html" id="openLocal">进入 GM 管理台（本机 127.0.0.1）</a>
+        <button class="btn ghost" type="button" id="retry">重新检测服务状态</button>
+    </div>
+
+    <p class="hint" id="hint"></p>
+
+    <details>
+        <summary>打不开或提示服务未启动？</summary>
+        <ol>
+            <li>双击 <code>Startup\启动暖暖英雄传.bat</code>，脚本会自动启动数据库（54320）、服务端（80/443）与游戏客户端；启动验证通过后会自动关闭游戏客户端并确认无残留进程（服务端与 GM 管理台保持运行）。</li>
+            <li>服务端就绪后本页会显示“服务端运行中”，并自动跳转到 <code>http://127.0.0.1/gm/index.html</code>。</li>
+            <li>若提示连接失败，请稍等几秒后点击“重新检测服务状态”；仍然失败请查看 <code>Data\server\logs\server.log</code>。</li>
+        </ol>
+    </details>
+
+    <div class="foot">
+        <span>本机入口：http://127.0.0.1/gm/index.html</span>
+        <span>GM 管理台仅限本机 127.0.0.1 访问</span>
+    </div>
+</main>
+<script>
+    (function () {
+        var GM_URL = "http://127.0.0.1/gm/index.html";
+        var PROBE_URL = "http://127.0.0.1/gm/vendor/vue.global.prod.js";
+        var statusBox = document.getElementById("status");
+        var statusText = document.getElementById("statusText");
+        var hint = document.getElementById("hint");
+        var redirectTimer = null;
+        var redirectLeft = 0;
+
+        function setState(state, text, hintHtml) {
+            statusBox.className = "status" + (state ? " " + state : "");
+            statusText.textContent = text;
+            hint.innerHTML = hintHtml || "";
+        }
+
+        function stopRedirect() {
+            if (redirectTimer !== null) { clearInterval(redirectTimer); redirectTimer = null; }
+        }
+
+        function renderCountdown() {
+            hint.innerHTML = "服务端运行中，<b>" + redirectLeft + "</b> 秒后自动进入 GM 管理台… " +
+                "<a href=\"" + GM_URL + "\">立即进入</a>　<a href=\"#\" id=\"cancelJump\" style=\"color:#94a3b8\">取消自动跳转</a>";
+            var cancel = document.getElementById("cancelJump");
+            if (cancel) {
+                cancel.addEventListener("click", function (e) {
+                    e.preventDefault();
+                    stopRedirect();
+                    hint.innerHTML = "已取消自动跳转，可点击上方按钮进入 GM 管理台。";
+                });
+            }
+        }
+
+        function startRedirect() {
+            stopRedirect();
+            redirectLeft = 2;
+            renderCountdown();
+            redirectTimer = setInterval(function () {
+                redirectLeft -= 1;
+                if (redirectLeft <= 0) {
+                    stopRedirect();
+                    window.location.href = GM_URL;
+                    return;
+                }
+                renderCountdown();
+            }, 1000);
+        }
+
+        function onUp() {
+            setState("up", "服务端运行中 · GM 管理台已就绪", "");
+            startRedirect();
+        }
+
+        function onDown() {
+            setState("down", "未检测到本地服务端（127.0.0.1:80 无响应）",
+                "请先双击 <code>Startup\\启动暖暖英雄传.bat</code> 启动服务端，等待几秒后点击“重新检测服务状态”。");
+        }
+
+        // 用 <script> 探针检测服务端是否可达（不受 file:// 页面的跨域限制影响）
+        function probe() {
+            stopRedirect();
+            setState("", "正在检测本地服务端（127.0.0.1:80）…", "");
+            var script = document.createElement("script");
+            var settled = false;
+            var timer = setTimeout(function () {
+                if (settled) return;
+                settled = true;
+                script.remove();
+                onDown();
+            }, 4000);
+            script.src = PROBE_URL + "?t=" + Date.now();
+            script.onload = function () {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                script.remove();
+                onUp();
+            };
+            script.onerror = function () {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                script.remove();
+                onDown();
+            };
+            document.head.appendChild(script);
+        }
+
+        document.getElementById("retry").addEventListener("click", probe);
+        probe();
+    })();
+</script>
+</body>
+</html>

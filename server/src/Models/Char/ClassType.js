@@ -1,0 +1,30 @@
+export class ClassType {
+    static lethita = 0;
+    static fiona = 1;
+    static evy = 2;
+    static kalok = 3;
+    static kay = 4;
+    static vella = 5;
+    static hurk = 6;
+    static lynn = 7;
+    static arisha = 8;
+    static hagie = 9;
+    static delia = 10;
+    static miri = 11;
+    static grimden = 12;
+    static miul = 13;
+    static bel = 14;
+    static lethor = 15;
+    static kael = 16;
+    static tessa = 17;
+    static danah = 18;
+    static letty = 19;
+    static latiya = 20;
+    static czern = 21;
+    static achel = 22;
+    static sou = 23;
+    static sanyaa = 24;
+    static neamhain = 25;
+    static calia = 26;
+    static lumielle = 27;
+}

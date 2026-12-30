@@ -1,0 +1,36 @@
+{
+  "_readme": "Resource list for the launcher update. resources.shared installs for every language; resources.<lang> (en, tw, cn, kr) layers on top at boot. Each entry installs at dst in the patched game folder; the source file is src under assets/ (defaults to dst), a .gz src decompressed first. Flags: template=${var} substituted by the server (serverIp, language); db3=served from the bytes db3.js built at boot (the in-memory game data — no src file).",
+  "resources": {
+    "shared": [
+      { "dst": "nexon_api_x64.dll" },
+      { "dst": "nexon_api_x64.original.dll" },
+      { "src": "nexon_api_proxy.ini", "dst": "nexon_api_proxy.ini", "template": true },
+      { "dst": "__hfs/sqlite/heroes.db3", "db3": true },
+      { "dst": "__hfs/mod/death_match.txt" },
+      { "dst": "__hfs/models/armor/avatar_regina3/pc_female_avatar_regina3_vol_bp_lower.dx80.vtx" },
+      { "dst": "__hfs/models/armor/avatar_regina3/pc_female_avatar_regina3_vol_bp_lower.dx90.vtx" },
+      { "dst": "__hfs/models/armor/avatar_regina3/pc_female_avatar_regina3_vol_bp_lower.mdl" },
+      { "dst": "__hfs/models/armor/avatar_regina3/pc_female_avatar_regina3_vol_bp_lower.vvd" },
+      { "dst": "__hfs/scaleform/BottomPanel_V2_Right.gfx" },
+      { "dst": "__hfs/scaleform/PvpRegisterDialog.gfx" },
+      { "dst": "__hfs/scripts/player_costume.txt" },
+      { "dst": "__hfs/models/toys/toy1.dx80.vtx" },
+      { "dst": "__hfs/models/toys/toy1.dx90.vtx" },
+      { "dst": "__hfs/models/toys/toy1.mdl" },
+      { "dst": "__hfs/models/toys/toy1.vvd" }
+    ],
+    "en": [
+      { "src": "__hfs_en/resource/localized_text/taiwan/heroes_text_taiwan.txt.gz", "dst": "__hfs/resource/localized_text/taiwan/heroes_text_taiwan.txt" }
+    ],
+    "tw": [
+      { "src": "__hfs_tw/resource/localized_text/taiwan/heroes_text_taiwan.txt.gz", "dst": "__hfs/resource/localized_text/taiwan/heroes_text_taiwan.txt" }
+    ],
+    "cn": [
+      { "src": "__hfs_cn/resource/localized_text/taiwan/heroes_text_taiwan.txt.gz", "dst": "__hfs/resource/localized_text/taiwan/heroes_text_taiwan.txt" },
+      { "src": "__hfs_cn/font/FZLTCHB.TTF.gz", "dst": "__hfs/font/FZLTCHB.TTF" }
+    ],
+    "kr": [
+      { "src": "__hfs_kr/resource/localized_text/taiwan/heroes_text_taiwan.txt.gz", "dst": "__hfs/resource/localized_text/taiwan/heroes_text_taiwan.txt" }
+    ]
+  }
+}

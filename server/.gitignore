@@ -1,0 +1,6 @@
+cert.pfx
+cert.pem
+key.pem
+.log/
+.db/
+node_modules/

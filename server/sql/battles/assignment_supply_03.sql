@@ -1,0 +1,61 @@
+insert into cfg_battles (quest_key, sectors) values
+('assignment_supply_03', $json$
+[
+  {
+    "sector_no": 1,
+    "map_name": "01j",
+    "landmark_name": null,
+    "entity_scripts": [
+      "{\r\n\t\"classname\" \"trigger_once\"\r\n\t\"targetname\" \"trig_way1\"\r\n\t\"OnStartTouch\" \"npc_template_maker_way1a,Enable,,0,-1\"\r\n}\r\n\r\n{\r\n\t\"classname\" \"trigger_once\"\r\n\t\"targetname\" \"trig_room1\"\r\n\t\"OnStartTouch\" \"npc_template_maker_room1a,Enable,,0,-1\"\r\n\t\"OnStartTouch\" \"removable wall1,Enable,,1.0,-1\"\r\n\t\"OnStartTouch\" \"sound_removablewall_room1,PlaySound,,1.0,-1\"\r\n}\r\n\r\n{\r\n\t\"classname\" \"trigger_once\"\r\n\t\"targetname\" \"trig_way2\"\r\n\t\"OnStartTouch\" \"npc_template_maker_way2a,Enable,,0,-1\"\r\n}\r\n\r\n{\r\n\t\"classname\" \"trigger_once\"\r\n\t\"targetname\" \"trig_room2\"\r\n\t\"OnStartTouch\" \"npc_template_maker_room2a,Enable,,0,-1\"\r\n\t\"OnStartTouch\" \"npc_template_maker_room2b,Enable,,0,-1\"\r\n\t\"OnStartTouch\" \"removable wall2,Enable,,1.0,-1\"\r\n\t\"OnStartTouch\" \"sound_removablewall_room2,PlaySound,,1.0,-1\"\r\n}\r\n\r\n{\r\n\t\"classname\" \"trigger_once\"\r\n\t\"targetname\" \"trig_room3\"\r\n\t\"OnStartTouch\" \"npc_template_maker_room3a,Enable,,0,-1\"\r\n\t\"OnStartTouch\" \"removable wall3,Enable,,1.0,-1\"\r\n\t\"OnStartTouch\" \"sound_removablewall_room3,PlaySound,,1.0,-1\"\r\n}\r\n\r\n{\r\n\t\"classname\" \"trigger_once\"\r\n\t\"targetname\" \"trig_room4\"\r\n\t\"OnStartTouch\" \"npc_template_maker_room4a,Enable,,0,-1\"\r\n\t\"OnStartTouch\" \"npc_template_maker_room4b,Enable,,0,-1\"\r\n\t\"OnStartTouch\" \"npc_template_maker_room4c,Enable,,0,-1\"\r\n\t\"OnStartTouch\" \"removable wall4,Enable,,1.0,-1\"\r\n\t\"OnStartTouch\" \"sound_removablewall_room4,PlaySound,,1.0,-1\"\r\n\t\"OnStartTouch\" \"bgm_mboss,PlaySound,,0.5,1\"\r\n}\r\n\r\n",
+      "{\r\n\t\"templateName\" \"npc_gnoll mockin\"\r\n\t\"NPCTargetname\" \"49301/Target\"\r\n\t\"CurrentSpawnCount\" \"2\"\r\n\t\"RespawnSpawnCount\" \"1\"\r\n\t\"RespawnTime\" \"-1\"\r\n\t\"classname\" \"npc_template_maker\"\r\n\t\"targetname\" \"npc_template_maker_way1a\"\r\n\t\"StartDisabled\" \"1\"\r\n\t\"DestinationGroup\" \"spawn_point_way1\"\r\n\t\"MaxNPCCount\" \"2\"\r\n\t\"MaxLiveChildren\" \"2\"\r\n\t\"SpawnFrequency\" \"0.8\"\r\n\t\"IsDamageContributionTarget\" \"1\"\r\n}\r\n",
+      "{\r\n\t\"templateName\" \"npc_gnoll mockin\"\r\n\t\"NPCTargetname\" \"49302/Target\"\r\n\t\"CurrentSpawnCount\" \"3\"\r\n\t\"RespawnSpawnCount\" \"1\"\r\n\t\"RespawnTime\" \"-1\"\r\n\t\"classname\" \"npc_template_maker\"\r\n\t\"targetname\" \"npc_template_maker_room1a\"\r\n\t\"StartDisabled\" \"1\"\r\n\t\"DestinationGroup\" \"spawn_point_room1\"\r\n\t\"MaxNPCCount\" \"3\"\r\n\t\"MaxLiveChildren\" \"3\"\r\n\t\"SpawnFrequency\" \"0.8\"\r\n\t\"OnAllSpawnedDead\" \"removable wall1,Disable,,1.0,-1\"\r\n\t\"OnAllSpawnedDead\" \"sound_removablewall_room1,PlaySound,,1.0,-1\"\r\n\t\"IsDamageContributionTarget\" \"1\"\r\n}\r\n",
+      "{\r\n\t\"templateName\" \"npc_gnoll mockin\"\r\n\t\"NPCTargetname\" \"49303/Target\"\r\n\t\"CurrentSpawnCount\" \"3\"\r\n\t\"RespawnSpawnCount\" \"1\"\r\n\t\"RespawnTime\" \"-1\"\r\n\t\"classname\" \"npc_template_maker\"\r\n\t\"targetname\" \"npc_template_maker_way2a\"\r\n\t\"StartDisabled\" \"1\"\r\n\t\"DestinationGroup\" \"spawn_point_way2\"\r\n\t\"MaxNPCCount\" \"3\"\r\n\t\"MaxLiveChildren\" \"3\"\r\n\t\"SpawnFrequency\" \"0.8\"\r\n\t\"IsDamageContributionTarget\" \"1\"\r\n}\r\n",
+      "{\r\n\t\"templateName\" \"npc_gnoll mockin\"\r\n\t\"NPCTargetname\" \"49304/Target\"\r\n\t\"CurrentSpawnCount\" \"2\"\r\n\t\"RespawnSpawnCount\" \"1\"\r\n\t\"RespawnTime\" \"-1\"\r\n\t\"classname\" \"npc_template_maker\"\r\n\t\"targetname\" \"npc_template_maker_room2a\"\r\n\t\"StartDisabled\" \"1\"\r\n\t\"DestinationGroup\" \"spawn_point_room2\"\r\n\t\"MaxNPCCount\" \"2\"\r\n\t\"MaxLiveChildren\" \"3\"\r\n\t\"SpawnFrequency\" \"0.8\"\r\n\t\"IsDamageContributionTarget\" \"1\"\r\n}\r\n",
+      "{\r\n\t\"templateName\" \"npc_gnoll snowskin\"\r\n\t\"NPCTargetname\" \"49305/Target\"\r\n\t\"CurrentSpawnCount\" \"1\"\r\n\t\"RespawnSpawnCount\" \"1\"\r\n\t\"RespawnTime\" \"-1\"\r\n\t\"classname\" \"npc_template_maker\"\r\n\t\"targetname\" \"npc_template_maker_room2b\"\r\n\t\"StartDisabled\" \"1\"\r\n\t\"DestinationGroup\" \"spawn_point_room2\"\r\n\t\"MaxNPCCount\" \"1\"\r\n\t\"MaxLiveChildren\" \"3\"\r\n\t\"SpawnFrequency\" \"0.8\"\r\n\t\"DropItem\" \"1\"\r\n\t\"OnAllSpawnedDead\" \"removable wall2,Disable,,1.0,-1\"\r\n\t\"OnAllSpawnedDead\" \"sound_removablewall_room2,PlaySound,,1.0,-1\"\r\n\t\"OnAllSpawnedDead\" \"command,Command,telepathy_add_msg tutorial GameUI_Heroes_01j_finish_1,0,-1\"\r\n\t\"OnAllSpawnedDead\" \"command,Command,telepathy_add_msg tutorial GameUI_Heroes_01j_finish_2,8.0,-1\"\r\n\t\"IsDamageContributionTarget\" \"1\"\r\n}\r\n",
+      "{\r\n\t\"templateName\" \"npc_gnoll mockin\"\r\n\t\"NPCTargetname\" \"49306/Target\"\r\n\t\"CurrentSpawnCount\" \"4\"\r\n\t\"RespawnSpawnCount\" \"1\"\r\n\t\"RespawnTime\" \"-1\"\r\n\t\"classname\" \"npc_template_maker\"\r\n\t\"targetname\" \"npc_template_maker_room3a\"\r\n\t\"StartDisabled\" \"1\"\r\n\t\"DestinationGroup\" \"spawn_point_room3\"\r\n\t\"MaxNPCCount\" \"4\"\r\n\t\"MaxLiveChildren\" \"4\"\r\n\t\"SpawnFrequency\" \"0.8\"\r\n\t\"OnAllSpawnedDead\" \"removable wall3,Disable,,1.0,-1\"\r\n\t\"OnAllSpawnedDead\" \"sound_removablewall_room3,PlaySound,,1.0,-1\"\r\n\t\"IsDamageContributionTarget\" \"1\"\r\n}\r\n",
+      "{\r\n\t\"templateName\" \"npc_gnoll mockin\"\r\n\t\"NPCTargetname\" \"49307/Target\"\r\n\t\"CurrentSpawnCount\" \"2\"\r\n\t\"RespawnSpawnCount\" \"1\"\r\n\t\"RespawnTime\" \"-1\"\r\n\t\"classname\" \"npc_template_maker\"\r\n\t\"targetname\" \"npc_template_maker_room4a\"\r\n\t\"StartDisabled\" \"1\"\r\n\t\"DestinationGroup\" \"spawn_point_room4\"\r\n\t\"MaxNPCCount\" \"2\"\r\n\t\"MaxLiveChildren\" \"2\"\r\n\t\"SpawnFrequency\" \"0.8\"\r\n\t\"IsDamageContributionTarget\" \"1\"\r\n}\r\n",
+      "{\r\n\t\"templateName\" \"npc_gnoll mockin_ranger\"\r\n\t\"NPCTargetname\" \"49308/Target\"\r\n\t\"CurrentSpawnCount\" \"2\"\r\n\t\"RespawnSpawnCount\" \"1\"\r\n\t\"RespawnTime\" \"-1\"\r\n\t\"classname\" \"npc_template_maker\"\r\n\t\"targetname\" \"npc_template_maker_room4b\"\r\n\t\"StartDisabled\" \"1\"\r\n\t\"DestinationGroup\" \"spawn_point_room4\"\r\n\t\"MaxNPCCount\" \"2\"\r\n\t\"MaxLiveChildren\" \"2\"\r\n\t\"SpawnFrequency\" \"0.8\"\r\n\t\"IsDamageContributionTarget\" \"1\"\r\n}\r\n",
+      "{\r\n\t\"templateName\" \"npc_gnoll watchman\"\r\n\t\"NPCTargetname\" \"49309/Target\"\r\n\t\"CurrentSpawnCount\" \"1\"\r\n\t\"RespawnSpawnCount\" \"1\"\r\n\t\"RespawnTime\" \"-1\"\r\n\t\"classname\" \"npc_template_maker\"\r\n\t\"targetname\" \"npc_template_maker_room4c\"\r\n\t\"StartDisabled\" \"1\"\r\n\t\"DestinationGroup\" \"spawn_point_room4\"\r\n\t\"MaxNPCCount\" \"1\"\r\n\t\"MaxLiveChildren\" \"1\"\r\n\t\"SpawnFrequency\" \"0.8\"\r\n\t\"DropItem\" \"3\"\r\n\t\"OnAllSpawnedDead\" \"bgm_mboss,StopSound,,0,-1\"\r\n\t\"OnAllSpawnedDead\" \"command,Command,telepathy_add_msg tutorial GameUI_Heroes_01j_evilcore_1,0,-1\"\r\n\t\"OnAllSpawnedDead\" \"command,Command,telepathy_add_msg tutorial GameUI_Heroes_01j_evilcore_2,8,-1\"\r\n\t\"IsDamageContributionTarget\" \"1\"\r\n}\r\n"
+    ],
+    "exits": [],
+    "targets": [
+      {
+        "target_name": "49301/Target",
+        "target_value": 4
+      },
+      {
+        "target_name": "49302/Target",
+        "target_value": 4
+      },
+      {
+        "target_name": "49303/Target",
+        "target_value": 4
+      },
+      {
+        "target_name": "49304/Target",
+        "target_value": 4
+      },
+      {
+        "target_name": "49305/Target",
+        "target_value": 4
+      },
+      {
+        "target_name": "49306/Target",
+        "target_value": 4
+      },
+      {
+        "target_name": "49307/Target",
+        "target_value": 4
+      },
+      {
+        "target_name": "49308/Target",
+        "target_value": 4
+      },
+      {
+        "target_name": "49309/Target",
+        "target_value": 4
+      }
+    ]
+  }
+]
+$json$);
