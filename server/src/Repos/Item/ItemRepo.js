@@ -450,6 +450,71 @@ ORDER BY w.part;
         return rows.map(row => ({ part: row.part, id: row.id, category: row.category, valJson: row.val }));
     }
 
+    /** the items the chars wear and hold, by char id, equip part number @param {bigint[]} charIds @returns {Promise<(WornItemTable & { char_id: bigint })[]>} */
+    async selectWornItemsByCharIdsAsync(charIds) {
+        if (charIds.length === 0) return [];
+        const sql = `
+SELECT
+    c.id AS char_id,
+    w.part,
+    i.id,
+    i.category,
+    i.val
+FROM chars c
+    JOIN equip_sets e ON e.id = c.equip_set_id
+    CROSS JOIN LATERAL (VALUES
+        (1, (e.right_hand::json->>'item_id')::bigint),
+        (2, (e.left_hand::json->>'item_id')::bigint),
+        (3, (e.sub_weapon::json->>'item_id')::bigint),
+        (4, (e.head::json->>'item_id')::bigint),
+        (5, (e.upper::json->>'item_id')::bigint),
+        (6, (e.lower::json->>'item_id')::bigint),
+        (7, (e.hand::json->>'item_id')::bigint),
+        (8, (e.leg::json->>'item_id')::bigint),
+        (9, (e.rhod::json->>'item_id')::bigint),
+        (10, (e.insignia::json->>'item_id')::bigint),
+        (11, (e.right_finger::json->>'item_id')::bigint),
+        (12, (e.left_finger::json->>'item_id')::bigint),
+        (13, (e.earring::json->>'item_id')::bigint),
+        (14, (e.belt::json->>'item_id')::bigint),
+        (15, (e.charm::json->>'item_id')::bigint),
+        (16, (e.artifact::json->>'item_id')::bigint),
+        (17, (e.right_wrist::json->>'item_id')::bigint),
+        (18, (e.left_wrist::json->>'item_id')::bigint),
+        (19, (e.necklace::json->>'item_id')::bigint),
+        (21, c.hair_item_id),
+        (22, c.eyebrow_item_id),
+        (24, c.scar_item_id),
+        (25, c.face_painting_item_id),
+        (26, c.body_painting_item_id),
+        (27, c.body_item_id),
+        (28, c.make_up_item_id),
+        (30, c.inner_item_id),
+        (31, c.badge_item_id),
+        (32, c.epaulet_a_item_id),
+        (33, c.epaulet_b_item_id),
+        (34, c.lens_item_id),
+        (54, c.avatar_head_item_id),
+        (55, c.avatar_upper_item_id),
+        (56, c.avatar_lower_item_id),
+        (57, c.avatar_hand_item_id),
+        (58, c.avatar_leg_item_id),
+        (59, c.avatar_weapon_item_id),
+        (60, c.avatar_rear_item_id),
+        (61, c.avatar_tail_item_id),
+        (62, c.avatar_sub_weapon_item_id),
+        (63, c.spirit_item_id)
+    ) AS w(part, item_id)
+    JOIN chars_has_items ci ON ci.item_id = w.item_id AND ci.char_id = c.id
+    JOIN items i ON i.id = w.item_id
+WHERE
+    c.id = ANY($1::bigint[])
+ORDER BY c.id, w.part;
+`;
+        const { rows } = await this._db.queryAsync(sql, [charIds]);
+        return rows.map(row => ({ char_id: row.char_id, part: row.part, id: row.id, category: row.category, valJson: row.val }));
+    }
+
     /** every worn item by equip part, with its mask of the char's equipment sets @param {bigint} charId @returns {Promise<WornPartTable[]>} */
     async selectWornPartsAsync(charId) {
         const sql = `

@@ -23,6 +23,22 @@ import { GuildFarm } from "../../Models/Guild/GuildFarm.js";
 
 const NO_ARGS = Object.freeze([]);
 
+// rows of a batch query that carries a char_id column, grouped by char id in the order they came back
+function groupRowsByCharId(rows) {
+    const byCharId = new Map();
+    for (const row of rows) {
+        const list = byCharId.get(row.char_id);
+        if (list === undefined) byCharId.set(row.char_id, [row]);
+        else list.push(row);
+    }
+    return byCharId;
+}
+
+// a batch row with its grouping char_id column removed
+function withoutCharId({ char_id: _charId, ...row }) {
+    return row;
+}
+
 // Login and authentication: the NMCO leg, the world connection, the second password, the character select (the creation screen,
 // the delete char) and the pick of a char.
 export class UserService {
@@ -186,21 +202,28 @@ export class UserService {
         const GetRoster = TagManager.GetRoster;
         const now = this._runtime.nowUnixMs();
         // the exp each char's level needs (a disabled level, the level cap on = 0) and today's plays
-        const chars = [];
         const levelExps = await this._db3Repo.selectLevelExpsAsync();
-        for (const char of CharacterRows.fromRows(await this._charRepo.selectCharAppearancesAsync(user.id))) {
+        const appearances = CharacterRows.fromRows(await this._charRepo.selectCharAppearancesAsync(user.id));
+        const charIds = appearances.map(char => char.id);
+        // P2-04: the per-char rows (today's plays, pets) are read once for all char ids and grouped by char id in memory
+        const questsByChar = groupRowsByCharId(charIds.length === 0 ? [] : await this._activityRepo.selectCharQuestsByCharIdsAsync(Activity.DAY, charIds));
+        const chars = appearances.map(char => {
             const levelExp = levelExps.find(row => row.char_level === char.char_level) ?? null;
-            chars.push({ ...char, required_exp: levelExp.is_disabled ? 0n : levelExp.required_exp, quest_clear_count: Activity.todayPlayCount(await this._activityRepo.selectCharQuestsAsync(Activity.DAY, char.id)) });
-        }
+            return { ...char, required_exp: levelExp.is_disabled ? 0n : levelExp.required_exp, quest_clear_count: Activity.todayPlayCount(questsByChar.get(char.id) ?? []) };
+        });
         const items = ItemRows.fromRows(await this._itemRepo.selectItemsAsync(GetRoster.itemIds(chars)));
-        const weaponEffectBases = new Map();
+        const weaponEffectBases = await CharHandler.weaponEffectBasesAsync(this._charRepo, this._itemRepo, this._shareRepo, this._db3Repo, charIds);
+        const ownedMatesByChar = await CharHandler.ownedMatesByCharIdAsync(this._charRepo, this._db3Repo, charIds);
+        const petIds = [...new Set(chars.map(char => char.summoned_pet_id).filter(petId => petId !== null && petId !== undefined))];
+        const petsByChar = groupRowsByCharId(charIds.length === 0 || petIds.length === 0 ? [] : await this._charRepo.selectCharPetsByCharIdsAsync(charIds, petIds));
+        const petInfos = await this._db3Repo.selectPetsAsync();
+        const petLevels = await this._db3Repo.selectPetLevelsAsync();
         const pets = new Map();
         const mates = new Map();
         for (const char of chars) {
-            weaponEffectBases.set(char.id, await CharHandler.weaponEffectBasisAsync(this._charRepo, this._itemRepo, this._shareRepo, this._db3Repo, char.id));
-            const charMates = await CharHandler.ownedMatesAsync(this._charRepo, this._db3Repo, char.id);
-            pets.set(char.id, OwnedPets.of(await this._charRepo.selectCharPetAsync(char.id, char.summoned_pet_id), await this._db3Repo.selectPetsAsync(), await this._db3Repo.selectPetLevelsAsync()));
-            const selected = charMates.find(mate => mate.is_selected) ?? null;
+            const petRow = (petsByChar.get(char.id) ?? []).find(pet => pet.id === char.summoned_pet_id) ?? null;
+            pets.set(char.id, OwnedPets.of(petRow === null ? null : withoutCharId(petRow), petInfos, petLevels));
+            const selected = (ownedMatesByChar.get(char.id) ?? []).find(mate => mate.is_selected) ?? null;
             mates.set(char.id, selected === null ? null : GetRoster.mateWithOwnStats(selected));
         }
         return { roster: GetRoster.serialize(CareMark.ofUser(await this._db3Repo.selectFeaturesAsync(), user, now), chars, items, weaponEffectBases, pets, mates, now), charCount: chars.length };

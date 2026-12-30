@@ -137,6 +137,23 @@ WHERE
         return rows;
     }
 
+    /** the quests the chars played @param {string} activity @param {bigint[]} charIds @returns {Promise<CharsHasQuestsTable[]>} by char id, quest key */
+    async selectCharQuestsByCharIdsAsync(activity, charIds) {
+        if (charIds.length === 0) return [];
+        const sql = `
+SELECT
+    char_id,
+    quest_key,
+    play_count
+FROM ${activity}.chars_has_quests
+WHERE
+    char_id = ANY($1::bigint[])
+ORDER BY char_id, quest_key;
+`;
+        const { rows } = await this._db.queryAsync(sql, [charIds]);
+        return rows;
+    }
+
     /** the VVIP service grants of the chars today (activity_day), a char without a row has none @param {bigint[]} charIds @returns {Promise<CharVvipGrantsTable[]>} */
     async selectCharVvipGrantsAsync(charIds) {
         const sql = `

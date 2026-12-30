@@ -4299,15 +4299,25 @@ export class CharService {
         try {
             const session = this._worldTopic.session(sn);
             session.isWaitingToSendChannelAfterPick = true;
-            await this.pushWorldLoad1Async(sn);
-            await this.pushWorldLoad2Async(sn);
-            await this.pushWorldLoad3Async(sn);
-            await this.pushWorldLoad4Async(sn);
+            await this._pushWorldLoadStepAsync(sn, "pushWorldLoad1Async");
+            await this._pushWorldLoadStepAsync(sn, "pushWorldLoad2Async");
+            await this._pushWorldLoadStepAsync(sn, "pushWorldLoad3Async");
+            await this._pushWorldLoadStepAsync(sn, "pushWorldLoad4Async");
             for (const step of CharService.WORLD_LOAD_STEPS) session.answeredOnce.add(step);
             this._runtime.after(CharService.NOT_A_BUG_INTENTIONAL_WAIT_FOR_CLIENT_FAVORITE_CHANNEL_MS, () => this.pushPreferredChannelAsync(sn));
         } catch (error) {
             this._logger.logError(`world loads of sn=${sn} failed`, error);
         }
+    }
+
+    // P2-05: one world load step runs in its own read batch scope (Db.withReadBatchAsync): a read (same SQL, same params)
+    // awaited again inside the same step is sent once and its result reused, so the repeated stats / records / titles
+    // reads cost one query per step. Each step is a separate scope (nothing is shared across steps or requests), and the
+    // calls, their order and their results stay what they were; a db without the scope runs the step unchanged.
+    async _pushWorldLoadStepAsync(sn, method) {
+        const run = () => this[method](sn);
+        if (typeof this._db.withReadBatchAsync !== "function") return await run();
+        return await this._db.withReadBatchAsync(run);
     }
 
     /**

@@ -1,22 +1,11 @@
 # nuannuan-heroes-server backup manifest
-# created: 2026-12-31 01:24:48 (UTC+8)
+# created: 2026-12-31 02:27:13 (UTC+8)
 # source: F:/暖暖英雄传/261217-villains-1a5c74e7
-# files: 2825  total_bytes: 18290312
-# excluded: server/node_modules, server/.log, server/cert.pem, server/cert.pfx, server/key.pem
-c354e1f7fe61011ac6e400dced2e71a059f859096f06e20e5e1316eef9d239a3        2347  README.upstream.md
-9d8e8166eb0e61031d5c3936bc509fcaf24ec71e220d648450531e8e3668f5b5        1164  assets/nexon_api_proxy.ini
+# scope: server source + necessary config only
+# files: 2810  total_bytes: 18029853
+# excluded: server/node_modules, server/.log, server/.db, server/cert.pem, server/cert.pfx, server/key.pem
+# excluded (not server source; removed from HEAD, kept in history ac1fcdb): client/, launcher/, launcher_x64.exe, startup/, assets/nexon_api_proxy.ini, README.upstream.md
 74656459fd2558543c75954074c12554eea06d6f40af34a434da4f45ee213316        2324  assets/resources.json
-7f48f75070f15b83ed7bbe5807dfb4779d34e8a0f5a259f6cf72e9890006e1ec          18  client/.gitignore
-1d0faa870faa8b5b6e203512010c98533eba33cd2dbc7124b4e1ac1852f245ca        5048  client/README.md
-ea8ae68cb2b77354fb0c733d2eba28aed3d49d9c848635ce056de343c06f2831        2219  client/src/build_release.cmd
-558b91667e06658ddf84333c280961d9224c0a4004516ad1a3a1a121563330e5       76505  client/src/nexon_api_proxy.c
-3ecb496b15fba6648da760c5c9464612519001d20de812edf4ac024c96314573         813  client/src/nexon_api_proxy.def
-246e509645b52426039f96f7c2fd28fc7d0d69aae45d3855458f27b6bab41103       16795  client/src/ragdoll_l1.c
-e74d7874a726e59bebb494d8dba598304cffd202c5661680863ed4f4dc877775         629  client/src/ragdoll_l1.h
-05e198beac51837102f95ce7f83e21447abb1afab6e2b13d2999e98682bece3c       63458  launcher/Launcher.cs
-c989bcd17f4fc9812f649c5f066301c5a5e08e441c3e660dea1ee2b261cbaaf0        1097  launcher/build.bat
-279b59a0cff4d3f381955efda46b643baf2282db15848c2d939a457f0faaaab4        2114  launcher/cleanup_legacy_firewall_rules.bat
-f81d848aa5ccc729c291436983d071b8cd603de2c49d4979f29d9575ae72fadc       77824  launcher_x64.exe
 0f9f1887112604ab0a817c9bbc0fea95778dac65e063795d6de13febd76b378f          51  server/.gitignore
 70f9c1726114d2aaced97fb935cd88809179b7bf468488d89281b837005d508b        7870  server/README.md
 10276ac1bba6eea28c875c1f62d601b5032397526d047a27b5fecf5dc199b653       26439  server/db3.js
@@ -576,7 +565,7 @@ e92e0182d5ce8b402e45f1ad5f15a39a09eaec3eff1a80dea47c31fa106f9ccb        8129  se
 1ffaa94efa179e34160e6f0f96d7f15d42721a171d9d0fad0d7dcbd2951ca858        4682  server/src/Controllers/TCP/Village/VillageTCPController.js
 8852125a8879d4bf018eee9b3e6ad31a9f89833b7f3ac41213c54839574c1c2b       97141  server/src/Controllers/TCP/World/WorldTCPController.js
 5367de3b0b246d6add82be1b2b0fc4bda08a1465d058ce5f91df65e42c7d4007        1900  server/src/Handlers/ActivityPeriodHandler.js
-391f60c1e0ca91f80582f1fefe727ebee8e00e67821fe2c3f0cf75bf51adca02       47248  server/src/Handlers/CharHandler.js
+8bb27260a46e161ab8203c711dcf9afa0deeaf587d99d298c4baeeb24d25ec24       52281  server/src/Handlers/CharHandler.js
 d8428105eab33f03d68a5ddd408d1513787f0ab10eb69e5c0daba5415fed6f04      114956  server/src/Handlers/DialogHandler.js
 afc306d97e0a32785fa6421bff789fa13a055d80ba5421f29e8507f214559f80       10009  server/src/Handlers/EventHandler.js
 da38a912bb3f53c8d867c7d98e0f14a40dd3cfffaf8ce3fdf715d97f541db48f       44762  server/src/Handlers/GmHandler.js
@@ -2470,7 +2459,7 @@ c031f87633a82be0f6271251af35bf0d8769c286d76364aa249e7556808fd09b        7803  se
 8bc72a16af10bb55c1ff02c16258249e1078a16ce4b1f1793b950b1f7ca07b46       42301  server/src/Models/Wires/WorldWire.js
 921e42c3f3dde822f460780419c55e5cdb66d6fae40692220f0842b7c0020fff        1808  server/src/PgliteDbServer.js
 fd17b7db755cd1946e856355c94c3258e9179be72e4f38200cec2333c06a7ae0       39500  server/src/Program.js
-cbdd322679855a1228cc7013ac0cbd1acac03e8c1ca089d55fab97acb600d1af       12288  server/src/Repos/Activity/ActivityRepo.js
+491cc44d0264702947116366a0c0ea785d0489f9798f49cadd2ca29abff98b65       12821  server/src/Repos/Activity/ActivityRepo.js
 a70ec3f14f66ce6b7367fe621a2141469ada66ff876c1c53666bb180ff133549         262  server/src/Repos/Activity/Tables/AttendanceRaceStatsTable.js
 81259bf5bdef668177ab62b47ea9213d0a58999941ed7f120ae4b0de128db935         332  server/src/Repos/Activity/Tables/CharCountsTable.js
 1a84b8c6273851437c233eaea342353d3ee74fac6915523c1ede59c96e952ea8         359  server/src/Repos/Activity/Tables/CharVvipGrantsTable.js
@@ -2481,7 +2470,7 @@ ea6124b2cbca9a0707d5bd600a17f82230fe9d3c042181e04f182947e2360942         251  se
 8d9425c33adf5de4f21512d6bb60efe04d39513b93d8eeb5eb735e8cc10b44c6         334  server/src/Repos/Activity/Tables/UsersHasEventNotifyItemsTable.js
 676febf477392e4fa1387406e4d7e21ecac656a2a538ccf6f75a86d023d1994f         731  server/src/Repos/Battle/BattleRepo.js
 de04f1ca427b170652240d539c48b7312edb556ad5cb76044671b1705d16916c         178  server/src/Repos/Battle/Tables/CfgBattlesTable.js
-f34a3ba5d5e21ad7339c9c66f30ffa55eeed3e44019b51f410a17dc15207f824      124876  server/src/Repos/Char/CharRepo.js
+fe5c4e05e41a9d1f111b0a3b70dcb1c9983fc3081ba437879452aa536d2f80c0      129099  server/src/Repos/Char/CharRepo.js
 592a50d1057ddc23fd19ee7c394148eabdeda1eb1c20b5efcdc9f94c910e9128         116  server/src/Repos/Char/Tables/AccountDressItemTable.js
 4212fb799618ecd6abcaccadf3af421145010a4d09066e5f39a2f568881ea047         100  server/src/Repos/Char/Tables/ActiveEffectTable.js
 a8d10330a71745083923ea2515c5b28a6923a3c7dad9aaa750b194e802690b48        2562  server/src/Repos/Char/Tables/CharAppearanceTable.js
@@ -2565,7 +2554,7 @@ de4278208930e12c74d28cdbd9a8614f5c75492a3a4340371b7d1b6461555000         123  se
 4a796c106cb734b65eec50cebfcfc49f9b938a8c5b8386816d4befa15f865b4f         157  server/src/Repos/Char/Tables/TimedEffectTable.js
 ddbb44acdb7994581ffe113c8f5b0e7b970bb6a7049d1a1d51da701952c241e0        2268  server/src/Repos/Char/Tables/UserCharAppearanceTable.js
 b9609bbf5324eb053d1ea87fafdfee624cef51a61c24c1489763ecad0a60e32a         188  server/src/Repos/Char/Tables/UsersHasPetBookBuffsTable.js
-c16f30d88b232f87a695fa9577f1dc9182c1a408f289d6a57c96f237f231e2c5        5670  server/src/Repos/Db/Db.js
+482050aecd7a32f8af2a5e22923e40d1436818de6fcf0921d83459f4b600a34d        8800  server/src/Repos/Db/Db.js
 e8d7af35d58c72b590152a2616ab849773d82a504dad8b02e28f879b0f115e01        3011  server/src/Repos/Db3/Db3Reader.js
 5ad55acc0a953bc61682f7332c4b4a18e2e6c2b0f9ca872b7f203c46e2b1aedf      224244  server/src/Repos/Db3/Db3Repo.js
 83b7c29f0937059cc55a51539cfbfe62c9529775bdec4aac915a7a2ae9b39ad2         343  server/src/Repos/Db3/Tables/AbilityChangeTable.js
@@ -2720,7 +2709,7 @@ ddbd14fa0abbb606829978df01e1c0f7b96b85d9f8dac4bf0a490f56456b4c4c         566  se
 107afdac7676fb2c4577dcd2b776b34159df4325ea3aa890acd8f344727fca17         225  server/src/Repos/Event/Tables/EventFeedingStatsTable.js
 75bb602babd9da7bad600403c77ecf0b1c87c36139f523fedc001e8a8ce0cde3         559  server/src/Repos/Event/Tables/EventVendingHistoriesTable.js
 3102636c2dd94c28cb39f97ac317fd58edd8e03f698d469d45db83d0fc1da95e         283  server/src/Repos/Event/Tables/EventVendingStatsTable.js
-78413338b815601ec196e2cbd1d4aeea38b257d11769cf317ad3614e467577ad       29377  server/src/Repos/Item/ItemRepo.js
+a64765514de1823f78167c271447eb2b8a3f8e0cb2094aa4e0efbbc7bb6d67ea       32001  server/src/Repos/Item/ItemRepo.js
 a42d67fb65d9d945c2dbaf0f30c0a624af2f68a99b0ee60bedfb726329abdf19         373  server/src/Repos/Item/Tables/CharsHasItemsTable.js
 935806b3bdc20ef8b92cf5495d87a16e8eb15161aa3abc0ee8a46ae450133149         346  server/src/Repos/Item/Tables/GmCustomizeTable.js
 7d157c104b479f5b272ca6f2781620e8530d40cc3a7e956fe9019e44090c2d70         166  server/src/Repos/Item/Tables/GmEquipTable.js
@@ -2756,7 +2745,7 @@ ac0339ab5eb84086d7f950af5a6a220aa064566249c30ca4cb8a5dd3ec8df4bb         136  se
 6620bfa5fa7c50fa0cef6671d3a025c8b72fff062bcb4966c9e327c639511115      282762  server/src/Services/Battle/BattleService.js
 5f7de1a1dfcbeef773a29cd18be7611a0a1dc5db13834e3f14a0cdb47bb86b0a       20671  server/src/Services/Battle/CoordService.js
 35f12f68a8e9132763188397cb277e96bffc84ed3237282e7bb31b1d71e9b98f        8412  server/src/Services/Battle/UdpMirrorService.js
-59e12e97b30c4a944949ac51eddd65d16c4769a27f9b41238e25cfe0665a5202      525348  server/src/Services/Char/CharService.js
+c23812cb82f64a4002168faa95fab27c60a44db0d93ef826401fed686a6859b0      526170  server/src/Services/Char/CharService.js
 b4ac0faf10a1a6fa5b15cc94239b3a151abfadd3609d0cc4b2645f4d7035d821       81018  server/src/Services/Gm/GmService.js
 9a2612f8ba1aadaec2a24aae288bf4a321a36da17d144f36c93fd442d4e9f236       26589  server/src/Services/Pvp/ArenaGame.js
 944c39ad233ce42f92b9f86bf5fac6dd8887c9f1b9b63979ab02309563c57a58        4043  server/src/Services/Pvp/FreeDuelGame.js
@@ -2782,7 +2771,7 @@ fa3d58bfc874a7b0734bfd0f19f685362a42e4a34082275f4c95914273f381bd        8983  se
 e681f55875e00dec459170fac70b33aca42572a8cad3d3d3e84e19014593071c        1485  server/src/Services/Sch/Systems/VendingSystem.js
 00768d0b827ab74611374b8410f2aae5c7794b4756bb30038bbf95cfd74a3c37        9619  server/src/Services/Sch/Systems/VvipGrantSystem.js
 a216b968f30a7352ddf4d3dbaefe2c96e55084054a70647dbf29987cc65cef4c        3928  server/src/Services/Share/ShareService.js
-b39872932b29ddd4e75ef6fa77743f60a6ebeb879a3a8312dc2e866a569963da       31470  server/src/Services/User/UserService.js
+71e001b89beae34a4381d244eb97aa7320d7b7e64a6647af174d3e308790f43c       32732  server/src/Services/User/UserService.js
 bca3a0cb3ad28a6f4fddb8caeadf98a12c806d9bff936e28d9674c264415d80b      241763  server/src/Services/World/WorldService.js
 319358e88bb0d1210ea3d85f6450ff9bcd0e652b3ebe317c220328af6173c098        1181  server/src/Topics/Coord/CoordSession.js
 3eecc9e1c8e703148be93af4e7b5300cbcd450a0a0e6c23424d3cefa5c096214        1462  server/src/Topics/Coord/CoordTopic.js
@@ -2826,5 +2815,3 @@ a5df49e9d0dd902c144cd4de9fa1f77db0272ecfcd01cd6430ede667dd78f604      301806  se
 941adeec6ad065be723fea58696a5ff198d7cc1e2c47d5819d8e199d59b7d668      280003  server/src/public/image/splash/3.jpg
 126f1ffd8828b67c3206ad9f045143b6d3bf9cb7b340785490e0d20bed468400       76061  server/src/public/image/timeshop/game_timeshop.jpg
 33cedc5bea3fa19fd174f9a3328e4b84e3b31e8739e1170a67dd1c0874abd98f        6707  server/src/public/v2/configurations/na_grclist_query
-88665e077cc12f3c324d3f656495d0c17a164a93cb308cc7741c5c8a87c8ebd2        8577  startup/GM入口.html
-0104af6b79771952dece380e5fca829d76ea997413577aca82facb84b296f8a5       19478  startup/启动暖暖英雄传.bat

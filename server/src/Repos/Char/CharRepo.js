@@ -126,6 +126,27 @@ ORDER BY title_id;
         return rows;
     }
 
+    /** the titles the chars know or acquired (a hidden, counting one is not listed), by char id, title id @param {bigint[]} charIds @returns {Promise<CharsHasTitlesTable[]>} */
+    async selectCharTitlesByCharIdsAsync(charIds) {
+        if (charIds.length === 0) return [];
+        const sql = `
+SELECT
+    char_id,
+    title_id,
+    title_state,
+    achieved_at,
+    achieved_quest_key,
+    goal_count
+FROM chars_has_titles
+WHERE
+    char_id = ANY($1::bigint[])
+    AND title_state > 0
+ORDER BY char_id, title_id;
+`;
+        const { rows } = await this._db.queryAsync(sql, [charIds]);
+        return rows;
+    }
+
     /**
      * counts the char's titles up in one statement, in the Trans: per title count + add, clamped to its goal (target_count); the state is
      * 2 (acquired, at the goal: time = now, quest = questKey, no count), else 1 (known) from reveal_count on (HideUntil, at least 1),
@@ -265,6 +286,23 @@ WHERE
     char_id = $1;
 `;
         const { rows } = await this._db.queryAsync(sql, [charId]);
+        return rows;
+    }
+
+    /** the chars' skills and vocation skills (rank 0 has no row), by char id, skill key @param {bigint[]} charIds @returns {Promise<CharsHasSkillsTable[]>} */
+    async selectCharSkillsByCharIdsAsync(charIds) {
+        if (charIds.length === 0) return [];
+        const sql = `
+SELECT
+    char_id,
+    skill_key,
+    skill_rank
+FROM chars_has_skills
+WHERE
+    char_id = ANY($1::bigint[])
+ORDER BY char_id, skill_key;
+`;
+        const { rows } = await this._db.queryAsync(sql, [charIds]);
         return rows;
     }
 
@@ -1428,6 +1466,24 @@ WHERE
     AND quest_key LIKE 'quest\\_suicide\\_%';
 `;
         const { rows } = await this._db.queryAsync(sql, [charId]);
+        return rows;
+    }
+
+    /** @param {bigint[]} charIds @returns {Promise<(QuestClearTable & { char_id: bigint })[]>} by char id, quest key */
+    async selectSuicideSquadClearsByCharIdsAsync(charIds) {
+        if (charIds.length === 0) return [];
+        const sql = `
+SELECT
+    char_id,
+    quest_key,
+    clear_count
+FROM chars_has_quests
+WHERE
+    char_id = ANY($1::bigint[])
+    AND quest_key LIKE 'quest\\_suicide\\_%'
+ORDER BY char_id, quest_key;
+`;
+        const { rows } = await this._db.queryAsync(sql, [charIds]);
         return rows;
     }
 
@@ -2751,6 +2807,23 @@ WHERE
         return rows;
     }
 
+    /** @param {bigint[]} charIds @returns {Promise<(CharUserTitleTable & { char_id: bigint })[]>} the titles of the chars' accounts, by char id, title id */
+    async selectCharUserTitlesByCharIdsAsync(charIds) {
+        if (charIds.length === 0) return [];
+        const sql = `
+SELECT
+    u.char_id,
+    t.title_id
+FROM users_has_chars u
+    JOIN users_has_titles t ON t.user_id = u.user_id
+WHERE
+    u.char_id = ANY($1::bigint[])
+ORDER BY u.char_id, t.title_id;
+`;
+        const { rows } = await this._db.queryAsync(sql, [charIds]);
+        return rows;
+    }
+
     /** @param {bigint} charId @param {bigint | null} petId @returns {Promise<PetsTable | null>} the pet, of the char's account */
     async selectCharPetAsync(charId, petId) {
         const sql = `
@@ -2771,6 +2844,31 @@ WHERE
 `;
         const { rows } = await this._db.queryAsync(sql, [charId, petId]);
         return rows[0] ?? null;
+    }
+
+    /** the pets of the chars' accounts whose id is in petIds, by char id, pet id @param {bigint[]} charIds @param {bigint[]} petIds @returns {Promise<(PetsTable & { char_id: bigint })[]>} */
+    async selectCharPetsByCharIdsAsync(charIds, petIds) {
+        if (charIds.length === 0 || petIds.length === 0) return [];
+        const sql = `
+SELECT
+    o.char_id,
+    p.id,
+    p.user_id,
+    p.pet_info_id,
+    p.pet_name,
+    p.pet_level,
+    p.exp,
+    p.hunger,
+    p.active_seconds_left
+FROM users_has_chars o
+    JOIN pets p ON p.user_id = o.user_id
+WHERE
+    o.char_id = ANY($1::bigint[])
+    AND p.id = ANY($2::bigint[])
+ORDER BY o.char_id, p.id;
+`;
+        const { rows } = await this._db.queryAsync(sql, [charIds, petIds]);
+        return rows;
     }
 
     /** @param {bigint} charId @returns {Promise<(CharsHasMatesTable & { is_selected: boolean })[]>} the char's mates by mate id */
@@ -2794,6 +2892,28 @@ ORDER BY m.mate_id;
         return rows;
     }
 
+    /** the chars' mates, by char id, mate id @param {bigint[]} charIds @returns {Promise<(CharsHasMatesTable & { is_selected: boolean })[]>} */
+    async selectCharMatesByCharIdsAsync(charIds) {
+        if (charIds.length === 0) return [];
+        const sql = `
+SELECT
+    m.char_id,
+    m.mate_id,
+    m.body_group1_idx,
+    m.body_group2_idx,
+    m.body_group3_idx,
+    m.body_group4_idx,
+    m.mate_id IS NOT DISTINCT FROM c.selected_mate_id AS is_selected
+FROM chars_has_mates m
+    JOIN chars c ON c.id = m.char_id
+WHERE
+    m.char_id = ANY($1::bigint[])
+ORDER BY m.char_id, m.mate_id;
+`;
+        const { rows } = await this._db.queryAsync(sql, [charIds]);
+        return rows;
+    }
+
     /** @param {bigint} charId @returns {Promise<CharsHasMateSkillsTable[]>} the mate skill ranks the char learned (rank 0 has no row) */
     async selectCharMateSkillsAsync(charId) {
         const sql = `
@@ -2806,6 +2926,23 @@ WHERE
     char_id = $1;
 `;
         const { rows } = await this._db.queryAsync(sql, [charId]);
+        return rows;
+    }
+
+    /** the mate skill ranks the chars learned (rank 0 has no row), by char id, mate skill id @param {bigint[]} charIds @returns {Promise<CharsHasMateSkillsTable[]>} */
+    async selectCharMateSkillsByCharIdsAsync(charIds) {
+        if (charIds.length === 0) return [];
+        const sql = `
+SELECT
+    char_id,
+    mate_skill_id,
+    skill_rank
+FROM chars_has_mate_skills
+WHERE
+    char_id = ANY($1::bigint[])
+ORDER BY char_id, mate_skill_id;
+`;
+        const { rows } = await this._db.queryAsync(sql, [charIds]);
         return rows;
     }
 

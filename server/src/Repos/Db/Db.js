@@ -1,4 +1,5 @@
 import pg from "pg";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 /*
  * The database over the PostgreSQL protocol: pglite-socket now, a PostgreSQL server later (same code, another connection
@@ -45,6 +46,8 @@ export class Db {
         this._pool = pool;
         this._logger = logger ?? null;
         this._slowTransactionMs = slowTransactionMs ?? Db.SLOW_TRANSACTION_MS;
+        // P2-05: the read batch scope of the current async chain (withReadBatchAsync); no store = no batching
+        this._readBatchStorage = new AsyncLocalStorage();
     }
 
     /** @param {(error: Error) => void} listener @returns {() => void} unsubscribe */
@@ -53,13 +56,71 @@ export class Db {
         return () => this._pool.off("error", listener);
     }
 
+    /**
+     * P2-05: runs fn inside a read batch scope. Inside it a read-only query with the same SQL and the same params is
+     * sent to the database once and the later awaits of the scope get copies of that first result. The scope ends with
+     * fn (nothing is kept after it, so this is not a cross-request cache), each call runs its own scope, and writes
+     * (Trans) never go through here.
+     * @template T
+     * @param {() => Promise<T>} fn
+     * @returns {Promise<T>}
+     */
+    withReadBatchAsync(fn) {
+        return this._readBatchStorage.run(new Map(), fn);
+    }
+
     /** @param {string} sql @param {Array} [params] @returns {Promise<pg.QueryResult>} */
     async queryAsync(sql, params) {
-        return await this._pool.query(sql, params);
+        const batch = this._readBatchStorage.getStore();
+        if (batch === undefined || !Db._isBatchableRead(sql)) return await this._pool.query(sql, params);
+        const key = Db._batchKey(sql, params);
+        let pending = batch.get(key);
+        if (pending === undefined) {
+            pending = this._pool.query(sql, params);
+            batch.set(key, pending);
+            // a failed read is not kept: the next await of the same query sends it again
+            pending.catch(() => {
+                if (batch.get(key) === pending) batch.delete(key);
+            });
+            return await pending;
+        }
+        const result = await pending;
+        // each await gets its own rows array and row objects (the values inside a row are the same immutable ones)
+        return { ...result, rows: result.rows.map(row => ({ ...row })) };
+    }
+
+    // P2-05: only a single plain SELECT / WITH read can be reused: no locking clause, no second statement
+    static _isBatchableRead(sql) {
+        if (typeof sql !== "string") return false;
+        const text = sql.trim();
+        if (!/^(select|with)\b/i.test(text)) return false;
+        if (/\bfor\s+(update|share|no\s+key\s+update|key\s+share)\b/i.test(text)) return false;
+        return !(text.endsWith(";") ? text.slice(0, -1) : text).includes(";");
+    }
+
+    static _batchKey(sql, params) {
+        if (params === undefined || params === null || params.length === 0) return sql;
+        return `${sql}\u0000${Db._paramsKey(params)}`;
+    }
+
+    // type-tagged so that [1n], ["1"], [1] and [true] never share a key
+    static _paramsKey(value) {
+        if (value === null) return "n";
+        if (Array.isArray(value)) return `a${value.length}[${value.map(item => Db._paramsKey(item)).join(",")}]`;
+        const type = typeof value;
+        if (type === "bigint") return `i${value}`;
+        if (type === "string") return `s${value.length}:${value}`;
+        if (type === "number") return `f${value}`;
+        if (type === "boolean") return `b${value}`;
+        if (value instanceof Date) return `d${value.getTime()}`;
+        if (Buffer.isBuffer(value)) return `x${value.toString("base64")}`;
+        return `o${JSON.stringify(value)}`;
     }
 
     /** @returns {Promise<Trans>} */
     async beginAsync() {
+        // P2-05: a transaction may write, so what an enclosing read batch scope has read so far is dropped
+        this._readBatchStorage.getStore()?.clear();
         const client = await this._pool.connect();
         const forwardClientError = (error) => this._pool.emit("error", error, client);
         client.on("error", forwardClientError);

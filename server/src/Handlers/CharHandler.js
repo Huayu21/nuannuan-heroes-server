@@ -47,6 +47,17 @@ const baseLooksByRepo = new WeakMap();
 const statTablesByRepo = new WeakMap();
 const statRankExcludedTitleIdsByRepo = new WeakMap();
 
+// rows of a batch query that carries a char_id column, grouped by char id in the order they came back
+function groupRowsByCharId(rows) {
+    const byCharId = new Map();
+    for (const row of rows) {
+        const list = byCharId.get(row.char_id);
+        if (list === undefined) byCharId.set(row.char_id, [row]);
+        else list.push(row);
+    }
+    return byCharId;
+}
+
 export class CharHandler {
     /** the chars that stand in town taking craft commissions since this server started: their ad balloon and the recipes they take */
     static townCraftByCharId = new Map();
@@ -511,10 +522,73 @@ export class CharHandler {
         };
     }
 
+    /**
+     * weaponEffectBasisAsync of several chars with a fixed number of batch queries: the chars' rows (skills, worn items,
+     * squad clears, account titles, own titles) are read once for all char ids and grouped by char id in memory; each char's
+     * basis is computed from the same inputs as the single-char path
+     * @param {CharRepo} charRepo @param {ItemRepo} itemRepo @param {ShareRepo} shareRepo @param {Db3Repo} db3Repo @param {bigint[]} charIds
+     * @returns {Promise<Map<bigint, { totalAtkLimitOver: number, weaponLevel: number | null, leftHandCostumePart: number | null }>>} by char id
+     */
+    static async weaponEffectBasesAsync(charRepo, itemRepo, shareRepo, db3Repo, charIds) {
+        const bases = new Map();
+        if (charIds.length === 0) return bases;
+        const charsById = new Map(CharacterRows.fromRows(await charRepo.selectCharsAsync(charIds)).map(char => [char.id, char]));
+        const skillsById = groupRowsByCharId(await charRepo.selectCharSkillsByCharIdsAsync(charIds));
+        const wornById = groupRowsByCharId(ItemRows.fromRows(await itemRepo.selectWornItemsByCharIdsAsync(charIds)));
+        const clearsById = groupRowsByCharId(await charRepo.selectSuicideSquadClearsByCharIdsAsync(charIds));
+        const userTitlesById = groupRowsByCharId(await charRepo.selectCharUserTitlesByCharIdsAsync(charIds));
+        const charTitlesById = groupRowsByCharId(await charRepo.selectCharTitlesByCharIdsAsync(charIds));
+        const levelStats = await shareRepo.selectLevelStatsAsync();
+        const statTables = await CharHandler.statTablesAsync(db3Repo);
+        const statRankExcludedTitleIds = await CharHandler.statRankExcludedTitleIdsAsync(db3Repo);
+        const itemClasses = await db3Repo.selectItemClassesAsync();
+        const equipCostumeParts = await db3Repo.selectEquipCostumePartsAsync();
+        for (const charId of charIds) {
+            const char = charsById.get(charId);
+            if (char === undefined) continue;
+            const worn = wornById.get(charId) ?? [];
+            const accountTitles = (userTitlesById.get(charId) ?? []).filter(title => statTables.title(title.title_id) !== null)
+                .map(title => ({ title_id: title.title_id, required_level: statTables.title(title.title_id).required_level }));
+            const titleIds = countedTitleIds(charTitlesById.get(charId) ?? [], accountTitles, char.char_level);
+            const stats = new CharStatsModel(statTables, levelStats.find(row => row.char_level === char.char_level) ?? null, char, worn,
+                skillsById.get(charId) ?? [], clearsById.get(charId) ?? [], statRankExcludedTitleIds, titleIds);
+            const weapon = worn.find(item => item.part === EquipPart.right_hand) ?? null;
+            const weaponClass = weapon === null ? null : itemClasses.find(row => row.item_class_key === weapon.val.item_class_key) ?? null;
+            const leftHand = worn.find(item => item.part === EquipPart.left_hand) ?? null;
+            const leftHandPart = leftHand === null ? null
+                : equipCostumeParts.find(row => row.equip_part === EquipPart.left_hand && row.item_category === leftHand.category) ?? null;
+            bases.set(charId, {
+                totalAtkLimitOver: stats.compute(CharHandler.NO_STATUS_EFFECTS).total.ATK_LimitOver,
+                weaponLevel: weaponClass?.required_level ?? null,
+                leftHandCostumePart: leftHandPart?.costume_part ?? null,
+            });
+        }
+        return bases;
+    }
+
     /** @param {CharRepo} charRepo @param {Db3Repo} db3Repo @param {bigint} charId @returns {Promise<ReturnType<typeof OwnedMates.of>>} by mate id */
     static async ownedMatesAsync(charRepo, db3Repo, charId) {
         return OwnedMates.ofRows(await charRepo.selectCharMatesAsync(charId), await charRepo.selectCharMateSkillsAsync(charId),
             await db3Repo.selectMatesAsync(), await db3Repo.selectMateSkillsAsync(), await db3Repo.selectMateSkillRanksAsync());
+    }
+
+    /**
+     * ownedMatesAsync of several chars with one mates query and one mate skills query, grouped by char id; the db3 tables are read once
+     * @param {CharRepo} charRepo @param {Db3Repo} db3Repo @param {bigint[]} charIds
+     * @returns {Promise<Map<bigint, ReturnType<typeof OwnedMates.of>>>} by char id
+     */
+    static async ownedMatesByCharIdAsync(charRepo, db3Repo, charIds) {
+        const matesByCharId = new Map();
+        if (charIds.length === 0) return matesByCharId;
+        const matesById = groupRowsByCharId(await charRepo.selectCharMatesByCharIdsAsync(charIds));
+        const skillsById = groupRowsByCharId(await charRepo.selectCharMateSkillsByCharIdsAsync(charIds));
+        const mateInfos = await db3Repo.selectMatesAsync();
+        const mateSkillInfos = await db3Repo.selectMateSkillsAsync();
+        const mateSkillRankInfos = await db3Repo.selectMateSkillRanksAsync();
+        for (const charId of charIds) {
+            matesByCharId.set(charId, OwnedMates.ofRows(matesById.get(charId) ?? [], skillsById.get(charId) ?? [], mateInfos, mateSkillInfos, mateSkillRankInfos));
+        }
+        return matesByCharId;
     }
 
     /** the filled slots of a bar with their held items */
