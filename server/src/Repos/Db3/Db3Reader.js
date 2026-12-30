@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
 /**
@@ -13,14 +14,21 @@ export function languageRowRule(features, marks) {
     return feature => !feature || String(feature).split("||").map(term => term.trim()).some(term => !term || term.split("&&").map(part => part.trim()).every(isOn));
 }
 
-export function createDb3Reader(bytes, { column, marks }) {
+/**
+ * P2-02: bytesOrPath is the built db3 Buffer, or the path of the db3 cache file (the server passes the file: every open reads
+ * it, so the 107MB buffer is never kept in memory); a Buffer is kept as before and read on each open
+ * @param {Buffer | string} bytesOrPath @param {{ column: string, marks: string[] }} languageFeatures
+ */
+export function createDb3Reader(bytesOrPath, { column, marks }) {
     let db = null;
     let features;
+    const file = typeof bytesOrPath === "string" ? bytesOrPath : null;
+    const bytes = file === null ? bytesOrPath : null;
 
     function database() {
         if (db === null) {
             const connection = new DatabaseSync(":memory:");
-            connection.deserialize(bytes);
+            connection.deserialize(file !== null ? fs.readFileSync(file) : bytes);
             db = connection;
         }
         return db;

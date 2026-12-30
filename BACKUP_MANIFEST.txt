@@ -1,7 +1,7 @@
 # nuannuan-heroes-server backup manifest
-# created: 2026-12-31 01:02:11 (UTC+8)
+# created: 2026-12-31 01:24:48 (UTC+8)
 # source: F:/暖暖英雄传/261217-villains-1a5c74e7
-# files: 2825  total_bytes: 18275921
+# files: 2825  total_bytes: 18290312
 # excluded: server/node_modules, server/.log, server/cert.pem, server/cert.pfx, server/key.pem
 c354e1f7fe61011ac6e400dced2e71a059f859096f06e20e5e1316eef9d239a3        2347  README.upstream.md
 9d8e8166eb0e61031d5c3936bc509fcaf24ec71e220d648450531e8e3668f5b5        1164  assets/nexon_api_proxy.ini
@@ -19,7 +19,7 @@ c989bcd17f4fc9812f649c5f066301c5a5e08e441c3e660dea1ee2b261cbaaf0        1097  la
 f81d848aa5ccc729c291436983d071b8cd603de2c49d4979f29d9575ae72fadc       77824  launcher_x64.exe
 0f9f1887112604ab0a817c9bbc0fea95778dac65e063795d6de13febd76b378f          51  server/.gitignore
 70f9c1726114d2aaced97fb935cd88809179b7bf468488d89281b837005d508b        7870  server/README.md
-a7f736ddd3fe311cd5b6fdba3ccdb518b1fe4351be00a8d0d85bc10a10bdf60b       19255  server/db3.js
+10276ac1bba6eea28c875c1f62d601b5032397526d047a27b5fecf5dc199b653       26439  server/db3.js
 9ead587a063c941f72d9cf3288050e84e055cfa3a68401042b6d7f3586d56a8f       28244  server/initDb.js
 aece7cb5fc7080eae14dcdf4d253907825dc4c1565b2517481b9235b18b33f1a       12266  server/package-lock.json
 a7713ddb172e491ec6b9e75208291aad229cfe97255d631338218a490d957771         322  server/package.json
@@ -567,7 +567,7 @@ d5fa7e912713ac0875b2314931d0972dd74f763176f28ac9fbec00bec2c471ea        8777  se
 819c6d9f94a15866fabda9deb1a30c8ccf6b070e7a6dc98c82aaa3d8eeb09e5b       54131  server/sql/schema.sql
 48b5e1051a20272e0329533b4a2f3a13f8936142f90e5c83d954838d6ccbbf59        5025  server/sql/test.sql
 48b6dabd758d167344253b4fcc30c5dcc18332cdb590d3fde350357d53a7a926       13155  server/src/Controllers/Http/GMApiController.js
-6973c97b849a9234722e0c680bfd5a919ceb7f48d2dec86763b7568f90f778cf       13684  server/src/Controllers/Http/HttpController.js
+19834a0f188250cf1718a49e8e747aba67065b7d0e3f84cc60ce632efb58c0ce       18109  server/src/Controllers/Http/HttpController.js
 51ad01b1000e0e4581036404f98a5053b95f55d302a995b295280a6cf92a3937         634  server/src/Controllers/TCP/Coord/CoordTCPController.js
 0303fabc26ef0777e3ec720288956d96d19a097bcb5489551bd28ec677aa880e        3773  server/src/Controllers/TCP/Nmco/NmcoTCPController.js
 66970c85fce95614e213fe7f56ef553f911b7824ad553b0684cd8b3803425a07        2097  server/src/Controllers/TCP/Regs/RegsTCPController.js
@@ -2469,7 +2469,7 @@ c031f87633a82be0f6271251af35bf0d8769c286d76364aa249e7556808fd09b        7803  se
 53cccada16cf26ebfa624ce93c773ea5bb8f6813dee8c72353e8e39654a33599        4400  server/src/Models/Wires/VillageWire.js
 8bc72a16af10bb55c1ff02c16258249e1078a16ce4b1f1793b950b1f7ca07b46       42301  server/src/Models/Wires/WorldWire.js
 921e42c3f3dde822f460780419c55e5cdb66d6fae40692220f0842b7c0020fff        1808  server/src/PgliteDbServer.js
-bf08ee79274c6184029c1e9dacf1097935582e982afaa90de09b45915700bfee       37485  server/src/Program.js
+fd17b7db755cd1946e856355c94c3258e9179be72e4f38200cec2333c06a7ae0       39500  server/src/Program.js
 cbdd322679855a1228cc7013ac0cbd1acac03e8c1ca089d55fab97acb600d1af       12288  server/src/Repos/Activity/ActivityRepo.js
 a70ec3f14f66ce6b7367fe621a2141469ada66ff876c1c53666bb180ff133549         262  server/src/Repos/Activity/Tables/AttendanceRaceStatsTable.js
 81259bf5bdef668177ab62b47ea9213d0a58999941ed7f120ae4b0de128db935         332  server/src/Repos/Activity/Tables/CharCountsTable.js
@@ -2566,8 +2566,8 @@ de4278208930e12c74d28cdbd9a8614f5c75492a3a4340371b7d1b6461555000         123  se
 ddbb44acdb7994581ffe113c8f5b0e7b970bb6a7049d1a1d51da701952c241e0        2268  server/src/Repos/Char/Tables/UserCharAppearanceTable.js
 b9609bbf5324eb053d1ea87fafdfee624cef51a61c24c1489763ecad0a60e32a         188  server/src/Repos/Char/Tables/UsersHasPetBookBuffsTable.js
 c16f30d88b232f87a695fa9577f1dc9182c1a408f289d6a57c96f237f231e2c5        5670  server/src/Repos/Db/Db.js
-4d3d1cc74849dfdf56410f81368af597d8c931694192d2f2e50f7f9ec6cdb3ac        2475  server/src/Repos/Db3/Db3Reader.js
-a44283aa51e8db8ec04470b9cda864030b0c42fd54528a63586a43f69bbe7134      224141  server/src/Repos/Db3/Db3Repo.js
+e8d7af35d58c72b590152a2616ab849773d82a504dad8b02e28f879b0f115e01        3011  server/src/Repos/Db3/Db3Reader.js
+5ad55acc0a953bc61682f7332c4b4a18e2e6c2b0f9ca872b7f203c46e2b1aedf      224244  server/src/Repos/Db3/Db3Repo.js
 83b7c29f0937059cc55a51539cfbfe62c9529775bdec4aac915a7a2ae9b39ad2         343  server/src/Repos/Db3/Tables/AbilityChangeTable.js
 46c759abcac80e72daa469ecc3be17a42bd28a380a842d73f86ee82b2ea4eb89         401  server/src/Repos/Db3/Tables/AttendanceRaceRewardTable.js
 bee2641b488ee30422525ec0e2d2f893729135cd5eead14c2c3f2b004be6912e         334  server/src/Repos/Db3/Tables/AttendanceRaceVersionTable.js
@@ -2781,7 +2781,7 @@ fa3d58bfc874a7b0734bfd0f19f685362a42e4a34082275f4c95914273f381bd        8983  se
 1bbccd82042eb2c3ced023622266811d7d9f7b482beb6af74aa9ad894d428308        4673  server/src/Services/Sch/Systems/TodayMissionSystem.js
 e681f55875e00dec459170fac70b33aca42572a8cad3d3d3e84e19014593071c        1485  server/src/Services/Sch/Systems/VendingSystem.js
 00768d0b827ab74611374b8410f2aae5c7794b4756bb30038bbf95cfd74a3c37        9619  server/src/Services/Sch/Systems/VvipGrantSystem.js
-61f7ff951372ef1c2b904511cebdfb544885c290b000d985c9392dcb825a40bc        3800  server/src/Services/Share/ShareService.js
+a216b968f30a7352ddf4d3dbaefe2c96e55084054a70647dbf29987cc65cef4c        3928  server/src/Services/Share/ShareService.js
 b39872932b29ddd4e75ef6fa77743f60a6ebeb879a3a8312dc2e866a569963da       31470  server/src/Services/User/UserService.js
 bca3a0cb3ad28a6f4fddb8caeadf98a12c806d9bff936e28d9674c264415d80b      241763  server/src/Services/World/WorldService.js
 319358e88bb0d1210ea3d85f6450ff9bcd0e652b3ebe317c220328af6173c098        1181  server/src/Topics/Coord/CoordSession.js

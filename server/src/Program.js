@@ -2,6 +2,7 @@ import http from "node:http";
 import https from "node:https";
 import net from "node:net";
 import dgram from "node:dgram";
+import { Readable } from "node:stream";
 import fs from "node:fs";
 import path from "node:path";
 import url from "node:url";
@@ -11,7 +12,7 @@ import { promisify } from "node:util";
 import { StartupHandler } from "./Handlers/StartupHandler.js";
 import { ActivityManager } from "./Models/Activity/ActivityManager.js";
 
-import { HttpController } from "./Controllers/Http/HttpController.js";
+import { HttpController, HttpRange } from "./Controllers/Http/HttpController.js";
 import { tableCharId } from "./Models/Char/Ids.js";
 import { GMApiController } from "./Controllers/Http/GMApiController.js";
 import { UserService } from "./Services/User/UserService.js";
@@ -59,7 +60,7 @@ import { PvpService } from "./Services/Pvp/PvpService.js";
 import { PvpDsLauncher } from "./Services/Pvp/PvpDsLauncher.js";
 import { PvpTopic } from "./Topics/Pvp/PvpTopic.js";
 import { PvpModes } from "./Models/Pvp/PvpModes.js";
-import { buildDb3Async } from "../db3.js";
+import { buildDb3Async, db3GzipFileAsync } from "../db3.js";
 import { Cron } from "croner";
 import { EvQueue } from "./Services/Sch/EvQueue.js";
 import { SchService } from "./Services/Sch/SchService.js";
@@ -134,7 +135,9 @@ export class Program {
                 throw error;
             }
         };
-        const db3Bytes = await timed("db3 build", () => buildDb3Async());
+        // P2-02: the built bytes live in the cache file; Db3Repo reads them from there on each open instead of keeping the 107MB buffer
+        let db3CacheFile = null;
+        const db3Bytes = await timed("db3 build", () => buildDb3Async({ logger, onCacheFile: (file) => { db3CacheFile = file; } }));
         const [staticContents, gmText, resources, certificatePem, packageJson] = await Promise.all([
             timed("static contents", () => Program.loadStaticContentsAsync()),
             timed("game text", () => Program.loadGmGameTextAsync(language)),
@@ -143,7 +146,7 @@ export class Program {
             timed("version", () => fs.promises.readFile(new URL("../package.json", import.meta.url), "utf8")),
         ]);
         const version = JSON.parse(packageJson).version;
-        return new Program({ logger, runtime, db, certificatePem, gameDirectory, language, db3Bytes, staticContents, gmText, resources, version, bootStart: bootOrigin });
+        return new Program({ logger, runtime, db, certificatePem, gameDirectory, language, db3Bytes, db3CacheFile, staticContents, gmText, resources, version, bootStart: bootOrigin });
     }
 
     static async loadStaticContentsAsync() {
@@ -165,35 +168,58 @@ export class Program {
     }
 
     /**
-     * every resource as the launcher fetches it: wireBytes and isGzip (a .gz src in assets goes as it is, gzipped; the built db3 is
-     * gzipped here; any other src goes as it is), size and sha256 of the installed (unpacked) bytes
+     * every resource as the launcher fetches it: P2-02 keeps only metadata (unpacked size and sha256, the gzip transfer flag)
+     * and a way to open the wire bytes on demand - a file resource streams from assets/, the db3 from its gzip cache file
+     * (db3GzipFileAsync), a template is rendered in memory; the manifest fields and the wire bytes are unchanged
      */
     static async loadResourcesAsync(language, serverIp, db3Bytes) {
         const manifest = JSON.parse(await fs.promises.readFile(path.join(Program.ASSETS_DIRECTORY, Program.RESOURCE_MANIFEST), "utf8"));
         const resources = new Map();
         for (const entry of [...(manifest.resources.shared ?? []), ...(manifest.resources[language] ?? [])]) {
-            let bytes = db3Bytes;
-            let srcGzipBytes = null;
-            if (!entry.db3) {
-                const filename = path.join(Program.ASSETS_DIRECTORY, entry.src ?? entry.dst);
-                const file = await fs.promises.readFile(filename);
-                const isGzip = filename.endsWith(".gz");
-                bytes = isGzip ? gunzipSync(file) : file;
-                if (isGzip && !entry.template) srcGzipBytes = file;
-                if (entry.template) {
-                    const text = bytes.toString("utf8").replace(/\$\{(\w+)\}/g, (whole, name) =>
-                        name === "serverIp" ? (serverIp ?? "") : name === "language" ? language : whole);
-                    bytes = Buffer.from(text, "utf8");
-                }
+            if (entry.db3 === true) {
+                const sha256 = createHash("sha256").update(db3Bytes).digest("hex");
+                const gzipFile = await db3GzipFileAsync(db3Bytes);
+                // no writable cache directory: keep the gzip bytes in memory as before
+                const gzipBuffer = gzipFile === null ? await gzipAsync(db3Bytes) : null;
+                resources.set(entry.dst, {
+                    isGzip: true, size: db3Bytes.length, sha256,
+                    wireSizeAsync: async () => gzipFile !== null ? (await fs.promises.stat(gzipFile)).size : gzipBuffer.length,
+                    openWireAsync: async (range) => gzipFile !== null
+                        ? fs.createReadStream(gzipFile, HttpRange.optionsOf(range))
+                        : Readable.from([HttpRange.slice(gzipBuffer, range)]),
+                });
+                continue;
             }
-            const isGzipTransfer = entry.db3 === true || srcGzipBytes !== null;
-            const wireBytes = entry.db3 === true ? await gzipAsync(bytes) : srcGzipBytes ?? bytes;
-            resources.set(entry.dst, { wireBytes, isGzip: isGzipTransfer, size: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") });
+            const filename = path.join(Program.ASSETS_DIRECTORY, entry.src ?? entry.dst);
+            const file = await fs.promises.readFile(filename);
+            const isGzip = filename.endsWith(".gz");
+            let bytes = isGzip ? gunzipSync(file) : file;
+            if (entry.template) {
+                bytes = Program.renderTemplate(file, isGzip, language, serverIp);
+                resources.set(entry.dst, {
+                    isGzip: false, size: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex"),
+                    wireSizeAsync: async () => bytes.length,
+                    openWireAsync: async (range) => Readable.from([HttpRange.slice(bytes, range)]),
+                });
+                continue;
+            }
+            resources.set(entry.dst, {
+                isGzip, size: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex"),
+                wireSizeAsync: async () => (await fs.promises.stat(filename)).size,
+                openWireAsync: async (range) => fs.createReadStream(filename, HttpRange.optionsOf(range)),
+            });
         }
         return resources;
     }
 
-    constructor({ logger, runtime, db, certificatePem, gameDirectory, language, db3Bytes, staticContents, gmText, resources, version, bootStart }) {
+    /** a template resource's bytes: the file (gunzipped when .gz) with ${serverIp} and ${language} substituted @param {Buffer} file @param {boolean} isGzip @returns {Buffer} */
+    static renderTemplate(file, isGzip, language, serverIp) {
+        const text = (isGzip ? gunzipSync(file) : file).toString("utf8").replace(/\$\{(\w+)\}/g, (whole, name) =>
+            name === "serverIp" ? (serverIp ?? "") : name === "language" ? language : whole);
+        return Buffer.from(text, "utf8");
+    }
+
+    constructor({ logger, runtime, db, certificatePem, gameDirectory, language, db3Bytes, db3CacheFile, staticContents, gmText, resources, version, bootStart }) {
         this._language = language;
         this._logger = logger;
         this._runtime = runtime;
@@ -210,7 +236,8 @@ export class Program {
         this._backgroundTasks = new Set();
         this._clientGoneTimer = null;
 
-        const db3Repo = new Db3Repo(db3Bytes, language);
+        // P2-02: with a db3 cache file the reader opens the bytes from the file on each use (no 107MB buffer kept); else the Buffer is passed as before
+        const db3Repo = new Db3Repo(db3CacheFile ?? db3Bytes, language);
         const shareRepo = new ShareRepo(db, language);
         const eventRepo = new EventRepo(db);
         const userRepo = new UserRepo(db);

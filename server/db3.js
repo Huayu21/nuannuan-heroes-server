@@ -2,6 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import url from "node:url";
 import zlib from "node:zlib";
+import { createHash } from "node:crypto";
+import { promisify } from "node:util";
 import { DatabaseSync } from "node:sqlite";
 import { languageRowRule } from "./src/Repos/Db3/Db3Reader.js";
 import { Db3Repo } from "./src/Repos/Db3/Db3Repo.js";
@@ -15,6 +17,23 @@ const root = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)));
 const DB3_GZ = path.join(root, "..", "assets", "__hfs", "sqlite", "heroes.db3.gz");
 // the zh-TW game text: an item's name is HEROES_ITEM_NAME_<CLASS>
 const TW_GAME_TEXT = path.join(root, "..", "assets", "__hfs_tw", "resource", "localized_text", "taiwan", "heroes_text_taiwan.txt.gz");
+// P2-01: the built db3 is cached on disk, keyed by the fingerprint of every input that shapes it (the source db3, the zh-TW
+// game text, this file and the modules its build reads); an entry is reused only when its length and sha256 match
+const DB3_CACHE_FORMAT = 1;
+const DB3_CACHE_DIRECTORIES = [
+    path.resolve(root, "..", "..", "Data", "server", "cache", "db3"),
+    path.join(root, ".cache", "db3"),
+];
+const DB3_CACHE_INPUTS = [
+    DB3_GZ,
+    TW_GAME_TEXT,
+    path.join(root, "db3.js"),
+    path.join(root, "src", "Repos", "Db3", "Db3Reader.js"),
+    path.join(root, "src", "Repos", "Db3", "Db3Repo.js"),
+    path.join(root, "src", "Models", "Gm", "GmCatalog.js"),
+    path.join(root, "src", "Models", "Shop", "FishcatShops.js"),
+    path.join(root, "src", "Models", "Dye", "ItemDye.js"),
+];
 const ITEM_NAME_TOKEN_PREFIX = "HEROES_ITEM_NAME_";
 // a name with Hangul was never localised for zh-TW
 const HANGUL = /[\uAC00-\uD7A3]/;
@@ -105,16 +124,143 @@ async function costumePiecesByPackageAsync(db3Repo) {
     return piecesByPackage;
 }
 
-/** the db3, built in RAM only (no file is written) @returns {Promise<Buffer>} */
-export async function buildDb3Async() {
+/** the sha256 of a file's bytes (streamed) @param {string} filename @returns {Promise<string>} */
+function sha256FileAsync(filename) {
+    return new Promise((resolve, reject) => {
+        const hash = createHash("sha256");
+        const stream = fs.createReadStream(filename);
+        stream.on("error", reject);
+        stream.on("data", chunk => hash.update(chunk));
+        stream.on("end", () => resolve(hash.digest("hex")));
+    });
+}
+
+/** the cache fingerprint: the format and every input's sha256, in a fixed order @returns {Promise<string>} */
+async function db3CacheFingerprintAsync() {
+    const hash = createHash("sha256");
+    hash.update(`db3-cache-format:${DB3_CACHE_FORMAT}\n`);
+    for (const filename of DB3_CACHE_INPUTS) {
+        hash.update(path.relative(root, filename).replaceAll("\\", "/"));
+        hash.update(":");
+        hash.update(await sha256FileAsync(filename));
+        hash.update("\n");
+    }
+    return hash.digest("hex");
+}
+
+/** the cached build for this fingerprint, or null when there is none (or it fails its length/sha256 check) @param {string} fingerprint @returns {Promise<{ bytes: Buffer, file: string } | null>} */
+async function readDb3CacheAsync(fingerprint) {
+    for (const directory of DB3_CACHE_DIRECTORIES) {
+        const dataFile = path.join(directory, `db3-${fingerprint}.bin`);
+        const metaFile = path.join(directory, `db3-${fingerprint}.json`);
+        try {
+            const meta = JSON.parse(await fs.promises.readFile(metaFile, "utf8"));
+            if (meta.fingerprint !== fingerprint) continue;
+            const bytes = await fs.promises.readFile(dataFile);
+            if (bytes.length !== meta.size) continue;
+            if (createHash("sha256").update(bytes).digest("hex") !== meta.sha256) continue;
+            return { bytes, file: dataFile };
+        } catch {
+            // missing or unreadable: try the next directory
+        }
+    }
+    return null;
+}
+
+/** writes the build into the first writable cache directory (temp file + rename) @param {string} fingerprint @param {Buffer} bytes @returns {Promise<string | null>} the cache file written, or null */
+async function writeDb3CacheAsync(fingerprint, bytes) {
+    const meta = JSON.stringify({ fingerprint, size: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex"), createdAt: new Date().toISOString() });
+    for (const directory of DB3_CACHE_DIRECTORIES) {
+        const dataFile = path.join(directory, `db3-${fingerprint}.bin`);
+        const metaFile = path.join(directory, `db3-${fingerprint}.json`);
+        try {
+            await fs.promises.mkdir(directory, { recursive: true });
+            const dataTemp = `${dataFile}.tmp-${process.pid}`;
+            await fs.promises.writeFile(dataTemp, bytes);
+            await fs.promises.rename(dataTemp, dataFile);
+            const metaTemp = `${metaFile}.tmp-${process.pid}`;
+            await fs.promises.writeFile(metaTemp, meta, "utf8");
+            await fs.promises.rename(metaTemp, metaFile);
+            return dataFile;
+        } catch {
+            // not writable: try the next directory
+        }
+    }
+    return null;
+}
+
+/**
+ * P2-02: the gzip transfer bytes of the built db3, cached on disk beside the build cache as db3-<sha256 of the built bytes>.gz
+ * (with a .json meta); generated once and then streamed from the file, so a restart does not recompress the 107MB build
+ * @param {Buffer} db3Bytes @returns {Promise<string | null>} the gzip file path, null = no writable cache directory (the caller keeps the bytes in memory)
+ */
+export async function db3GzipFileAsync(db3Bytes) {
+    const gzipAsync = promisify(zlib.gzip);
+    const sha256 = createHash("sha256").update(db3Bytes).digest("hex");
+    const name = `db3-${sha256}.gz`;
+    for (const directory of DB3_CACHE_DIRECTORIES) {
+        const dataFile = path.join(directory, name);
+        const metaFile = `${dataFile}.json`;
+        try {
+            const meta = JSON.parse(await fs.promises.readFile(metaFile, "utf8"));
+            const stat = await fs.promises.stat(dataFile);
+            if (meta.sha256 === sha256 && stat.size === meta.gzipSize) return dataFile;
+        } catch {
+            // not cached here yet: generate below
+        }
+        try {
+            await fs.promises.mkdir(directory, { recursive: true });
+            const gz = await gzipAsync(db3Bytes);
+            const temp = `${dataFile}.tmp-${process.pid}`;
+            await fs.promises.writeFile(temp, gz);
+            await fs.promises.rename(temp, dataFile);
+            await fs.promises.writeFile(metaFile, JSON.stringify({ sha256, size: db3Bytes.length, gzipSize: gz.length, createdAt: new Date().toISOString() }), "utf8");
+            return dataFile;
+        } catch {
+            // not writable: try the next directory
+        }
+    }
+    return null;
+}
+
+/**
+ * the db3, built in RAM; P2-01: the built bytes are cached on disk under Data\server\cache\db3 (or server\.cache\db3) and
+ * reused on the next start while the inputs (the source db3, the zh-TW text, the build code) are unchanged
+ * @param {{ logger?: { log: (message: string) => void }, onCacheFile?: (file: string) => void }} [options] onCacheFile: told the cache file path (P2-02: Db3Repo opens the bytes from it)
+ * @returns {Promise<Buffer>}
+ */
+export async function buildDb3Async({ logger, onCacheFile } = {}) {
+    const started = performance.now();
+    let fingerprint = null;
+    try {
+        fingerprint = await db3CacheFingerprintAsync();
+    } catch (error) {
+        logger?.log(`db3 cache: fingerprint failed (${error.message}), building without cache`);
+    }
+    if (fingerprint !== null) {
+        const cached = await readDb3CacheAsync(fingerprint);
+        if (cached !== null) {
+            logger?.log(`db3 cache: hit db3-${fingerprint.slice(0, 16)} (${cached.bytes.length} bytes, ${(performance.now() - started).toFixed(1)}ms)`);
+            onCacheFile?.(cached.file);
+            return cached.bytes;
+        }
+        logger?.log(`db3 cache: miss db3-${fingerprint.slice(0, 16)}, building`);
+    }
     const db = new DatabaseSync(":memory:");
+    let bytes;
     try {
         db.deserialize(zlib.gunzipSync(await fs.promises.readFile(DB3_GZ)));
         await completeDb3Async(db);
-        return Buffer.from(db.serialize());
+        bytes = Buffer.from(db.serialize());
     } finally {
         db.close();
     }
+    if (fingerprint !== null) {
+        const written = await writeDb3CacheAsync(fingerprint, bytes);
+        logger?.log(written !== null ? `db3 cache: stored ${written} (${bytes.length} bytes)` : "db3 cache: store failed, continuing with the in-memory build");
+        if (written !== null) onCacheFile?.(written);
+    }
+    return bytes;
 }
 
 /**

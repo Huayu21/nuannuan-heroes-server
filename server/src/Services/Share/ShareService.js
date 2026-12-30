@@ -26,10 +26,9 @@ export class ShareService {
         return this._manifest;
     }
 
-    /** @param {string} pathname a resource's dst @returns {{ wireBytes: Buffer, isGzip: boolean } | null} what goes on the wire, null = not a resource */
+    /** P2-02/P2-03: the wire bytes are no longer held in memory; the descriptor opens them on demand, optionally a byte range @param {string} pathname a resource's dst @returns {{ isGzip: boolean, sha256: string, wireSizeAsync: () => Promise<number>, openWireAsync: (range: { start: number, end: number } | null) => Promise<import("node:stream").Readable> } | null} null = not a resource */
     resourceFile(pathname) {
-        const resource = this._resources.get(pathname);
-        return resource === undefined ? null : { wireBytes: resource.wireBytes, isGzip: resource.isGzip };
+        return this._resources.get(pathname) ?? null;
     }
 
     async staticContentAsync(pathname) {

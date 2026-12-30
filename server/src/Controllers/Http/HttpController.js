@@ -1,6 +1,54 @@
 import fs from "node:fs";
+import { createHash } from "node:crypto";
 import { JsonText } from "../../Utils/JsonText.js";
 import { PurchaseRequests } from "../../Models/Shop/PurchaseRequests.js";
+
+/** P2-03: single-range requests on a resource's wire bytes: "bytes=a-b", "bytes=a-", "bytes=-n" */
+export class HttpRange {
+    /** fs.createReadStream options for a range (empty when no range) */
+    static optionsOf(range) {
+        return range === null || range === undefined ? {} : { start: range.start, end: range.end };
+    }
+
+    /** the bytes of a buffer in a range (the whole buffer when no range) */
+    static slice(buffer, range) {
+        return range === null || range === undefined ? buffer : buffer.subarray(range.start, range.end + 1);
+    }
+
+    /**
+     * @param {string | undefined} header the Range header @param {number} total the wire body length
+     * @returns {{ start: number, end: number } | null} the inclusive range, null = not satisfiable (malformed, multi-range, start > end, start past the end)
+     */
+    static parse(header, total) {
+        const match = /^bytes=(\d*)-(\d*)$/.exec(String(header ?? "").trim());
+        if (match === null) return null;
+        const [, first, last] = match;
+        if (first === "" && last === "") return null;
+        let start;
+        let end;
+        if (first === "") {
+            const suffix = Number(last);
+            if (!Number.isSafeInteger(suffix) || suffix <= 0) return null;
+            start = Math.max(0, total - suffix);
+            end = total - 1;
+        } else {
+            start = Number(first);
+            end = last === "" ? total - 1 : Math.min(Number(last), total - 1);
+            if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) return null;
+        }
+        if (start > end || start >= total) return null;
+        return { start, end };
+    }
+
+    /** whether an If-None-Match header names this ETag ("*", exact, or the weak form) */
+    static matches(header, etag) {
+        if (header === undefined) return false;
+        return String(header).split(",").some(token => {
+            const value = token.trim();
+            return value === "*" || value === etag || value === `W/${etag}`;
+        });
+    }
+}
 
 export class HttpController {
     // the crash reporter of a client CTD POSTs its dump zip to cr-<region>.nexon.co.kr/?projectname=<project> (an unknown
@@ -74,7 +122,7 @@ export class HttpController {
             const sn = /^\/sn\/(\d{9})$/.exec(req.url.split("?")[0])?.[1];
             if (sn !== undefined) return void this._answerSnAsync(res, sn);
             if (req.url.split("?")[0] === HttpController.LOCALIZED_TEXT_PATH) return void this._answerLocalizedTextAsync(res);
-            if (req.url.split("?")[0] === HttpController.MANIFEST_PATH) return void this._answerManifest(res);
+            if (req.url.split("?")[0] === HttpController.MANIFEST_PATH) return void this._answerManifest(req, res);
             if (req.method === "GET" && req.url.split("?")[0] === PurchaseRequests.PATH) return void this._answerPurchaseAsync(req, res);
             if (req.url.split("?")[0].startsWith(HttpController.FILE_PREFIX)) return void this._answerResourceFile(req, res);
             return void this._answerAsync(req, res, host, endPoint, country);
@@ -101,27 +149,70 @@ export class HttpController {
         }
     }
 
-    // GET /villains/manifest -> the launcher update manifest {version, language, files:[{path,size,sha256,gzip}]}
-    _answerManifest(res) {
+    // GET /villains/manifest -> the launcher update manifest {version, language, files:[{path,size,sha256,gzip}]};
+    // P2-03: ETag = the sha256 of the manifest body, If-None-Match matching it -> 304
+    _answerManifest(req, res) {
         try {
-            this._send(res, 200, "application/json; charset=utf-8", Buffer.from(JSON.stringify(this._shareService.manifest()), "utf8"), {});
+            const body = Buffer.from(JSON.stringify(this._shareService.manifest()), "utf8");
+            const etag = `"${createHash("sha256").update(body).digest("hex")}"`;
+            if (HttpRange.matches(req.headers["if-none-match"], etag)) {
+                res.writeHead(304, { ETag: etag });
+                return res.end();
+            }
+            this._send(res, 200, "application/json; charset=utf-8", body, { ETag: etag });
         } catch (error) {
             this._logger.logError(`http ${HttpController.MANIFEST_PATH} failed`, error);
             this._sendStatus(res, 500);
         }
     }
 
-    // GET /api/files/<dst> -> that resource's wire bytes (gzip when the manifest says gzip), 404 when it is not a known resource
-    _answerResourceFile(req, res) {
+    // GET /api/files/<dst> -> that resource's wire bytes (gzip when the manifest says gzip), P2-02: opened on demand and
+    // streamed (file / db3 gzip cache / rendered template), 404 when it is not a known resource;
+    // P2-03: ETag = the resource's unpacked sha256 (quoted), If-None-Match -> 304, single Range -> 206 (416 when not
+    // satisfiable, Content-Range bytes */total), Accept-Ranges: bytes; unconditional requests are unchanged but for the two headers
+    async _answerResourceFile(req, res) {
         try {
             const pathname = decodeURIComponent(req.url.split("?")[0].slice(HttpController.FILE_PREFIX.length));
             const file = pathname === "" ? null : this._shareService.resourceFile(pathname);
             if (file === null) return this._sendStatus(res, 404);
-            this._send(res, 200, file.isGzip ? "application/gzip" : "application/octet-stream", file.wireBytes, {});
+            const etag = `"${file.sha256}"`;
+            if (HttpRange.matches(req.headers["if-none-match"], etag)) {
+                res.writeHead(304, { ETag: etag });
+                return res.end();
+            }
+            const total = await file.wireSizeAsync();
+            const contentType = file.isGzip ? "application/gzip" : "application/octet-stream";
+            if (req.headers.range !== undefined) {
+                const range = HttpRange.parse(req.headers.range, total);
+                if (range === null) {
+                    res.writeHead(416, { ETag: etag, "Accept-Ranges": "bytes", "Content-Range": `bytes */${total}`, "Content-Length": 0 });
+                    return res.end();
+                }
+                const stream = await file.openWireAsync(range);
+                res.writeHead(206, {
+                    "Content-Type": contentType, "Content-Length": range.end - range.start + 1,
+                    "Content-Range": `bytes ${range.start}-${range.end}/${total}`, "Accept-Ranges": "bytes", ETag: etag,
+                });
+                this._pipeResource(res, stream);
+                return;
+            }
+            const stream = await file.openWireAsync(null);
+            res.writeHead(200, { "Content-Type": contentType, "Content-Length": total, "Accept-Ranges": "bytes", ETag: etag });
+            this._pipeResource(res, stream);
         } catch (error) {
             this._logger.logError(`http ${HttpController.FILE_PREFIX} failed`, error);
-            this._sendStatus(res, 500);
+            if (res.headersSent) res.destroy();
+            else this._sendStatus(res, 500);
         }
+    }
+
+    _pipeResource(res, stream) {
+        stream.on("error", (error) => {
+            this._logger.logError(`http ${HttpController.FILE_PREFIX} stream failed`, error);
+            res.destroy();
+        });
+        res.on("close", () => stream.destroy());
+        stream.pipe(res);
     }
 
     // GET Purchase.aspx: the purchase made by the share service, then the purchase answer (or the refused placeholder)

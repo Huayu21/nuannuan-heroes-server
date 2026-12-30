@@ -1305,7 +1305,7 @@ export class Db3Repo {
     });
     static _warnedLanguages = new Set();
 
-    /** @param {Buffer} db3Bytes @param {string} language the boot language, a key of LANGUAGE_FEATURES: every select keeps its rows */
+    /** @param {Buffer | string} db3Bytes the built db3 bytes, or (P2-02) the path of the db3 cache file to read them from on each open @param {string} language the boot language, a key of LANGUAGE_FEATURES: every select keeps its rows */
     constructor(db3Bytes, language) {
         let languageFeatures = Db3Repo.LANGUAGE_FEATURES[language];
         if (languageFeatures === undefined) {
