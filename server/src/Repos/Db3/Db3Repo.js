@@ -3559,6 +3559,19 @@ ORDER BY rowid;
         return this._data.colourAmpleMakes;
     }
 
+    /** the DressAmpleColorTable colours (0x00RRGGBB) a random empty ample rolls its colour from, in ColorID order @returns {Promise<number[]>} */
+    async selectDressAmpleColoursAsync() {
+        if (this._data.dressAmpleColours) return this._data.dressAmpleColours;
+        const sql = `
+SELECT
+    Color AS colour
+FROM DressAmpleColorTable
+ORDER BY ColorID;
+`;
+        this._data.dressAmpleColours = this._reader.database().prepare(sql).all().map(row => Number(row.colour) >>> 0);
+        return this._data.dressAmpleColours;
+    }
+
     /**
      * the entry of every first boot-language ShopInfo row per (ShopID, Order): its class without the [KEY:value] parts, Color1..6 (-1 = none;
      * null when none is given), '' quest / restriction = null, shop_info_id = ShopInfo.ID (null = no limit)

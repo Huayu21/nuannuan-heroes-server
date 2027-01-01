@@ -48,6 +48,8 @@ export class Db {
         this._slowTransactionMs = slowTransactionMs ?? Db.SLOW_TRANSACTION_MS;
         // P2-05: the read batch scope of the current async chain (withReadBatchAsync); no store = no batching
         this._readBatchStorage = new AsyncLocalStorage();
+        // P2-08: the time a char write entered its char queue (withQueueWaitAsync); the first transaction of the turn starts there
+        this._queueWaitStorage = new AsyncLocalStorage();
     }
 
     /** @param {(error: Error) => void} listener @returns {() => void} unsubscribe */
@@ -67,6 +69,19 @@ export class Db {
      */
     withReadBatchAsync(fn) {
         return this._readBatchStorage.run(new Map(), fn);
+    }
+
+    /**
+     * P2-08: runs fn with the monotonic time its char write entered the char queue. The first transaction opened inside
+     * (beginAsync) starts its elapsed time there, so the P1-16 slow-transaction line includes the queue wait; the later
+     * transactions of the same turn keep their own start. Nothing is kept after fn ends.
+     * @template T
+     * @param {number} enqueuedAt performance.now() when the write entered the queue
+     * @param {() => Promise<T>} fn
+     * @returns {Promise<T>}
+     */
+    withQueueWaitAsync(enqueuedAt, fn) {
+        return this._queueWaitStorage.run({ enqueuedAt, used: false }, fn);
     }
 
     /** @param {string} sql @param {Array} [params] @returns {Promise<pg.QueryResult>} */
@@ -131,7 +146,14 @@ export class Db {
             client.release(error);
             throw error;
         }
-        return new Trans(client, forwardClientError, { logger: this._logger, slowTransactionMs: this._slowTransactionMs });
+        // P2-08: the first transaction of a queued char write counts the queue wait in its elapsed time
+        const queueWait = this._queueWaitStorage.getStore();
+        let startedAt;
+        if (queueWait !== undefined && !queueWait.used) {
+            queueWait.used = true;
+            startedAt = queueWait.enqueuedAt;
+        }
+        return new Trans(client, forwardClientError, { logger: this._logger, slowTransactionMs: this._slowTransactionMs, startedAt });
     }
 
     async closeAsync() {
@@ -140,13 +162,13 @@ export class Db {
 }
 
 export class Trans {
-    constructor(client, forwardClientError, { logger = null, slowTransactionMs = Db.SLOW_TRANSACTION_MS } = {}) {
+    constructor(client, forwardClientError, { logger = null, slowTransactionMs = Db.SLOW_TRANSACTION_MS, startedAt } = {}) {
         this._client = client;
         this._forwardClientError = forwardClientError;
         this._logger = logger;
         this._slowTransactionMs = slowTransactionMs;
-        // P1-16: the monotonic start of the transaction, read again on its commit/rollback
-        this._startedAt = performance.now();
+        // P1-16: the monotonic start of the transaction, read again on its commit/rollback (P2-08: may be the queue entry time)
+        this._startedAt = startedAt ?? performance.now();
     }
 
     /** @param {string} sql @param {Array} [params] @returns {Promise<pg.QueryResult>} */

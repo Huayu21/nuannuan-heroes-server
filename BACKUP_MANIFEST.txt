@@ -1,8 +1,8 @@
 # nuannuan-heroes-server backup manifest
-# created: 2026-12-31 02:27:13 (UTC+8)
+# created: 2027-01-02 07:10:44 (UTC+8)
 # source: F:/暖暖英雄传/261217-villains-1a5c74e7
 # scope: server source + necessary config only
-# files: 2810  total_bytes: 18029853
+# files: 2811  total_bytes: 18050028
 # excluded: server/node_modules, server/.log, server/.db, server/cert.pem, server/cert.pfx, server/key.pem
 # excluded (not server source; removed from HEAD, kept in history ac1fcdb): client/, launcher/, launcher_x64.exe, startup/, assets/nexon_api_proxy.ini, README.upstream.md
 74656459fd2558543c75954074c12554eea06d6f40af34a434da4f45ee213316        2324  assets/resources.json
@@ -637,7 +637,7 @@ af2e1e1dd1bb8342ddafd2879ae64877078be9c2e3a038f83538b8b8e4a9b621        1506  se
 dceb21f6ec37481cea31c0613449533ab5623d9d819646e53cff74f758f04fbe        1937  server/src/Models/Dress/OutfitPartItemVal.js
 ad4eb32db1c9b026b86183ac77f69d0825bd2882b1cdb3eab903f9096c48196e        5726  server/src/Models/Dress/OutfitRequests.js
 a7a6b47e18d8cb6e4dd39fe58f60d45a92aa75d57920dd756127b36dba039703        1923  server/src/Models/Dress/OutfitSlotSelect.js
-d9496ee7776886d7655491047bea9456bb8d650cd2850224ff8e891f0b628651        1509  server/src/Models/Dye/ColourDyeMaking.js
+d534c04ed18a87df56d73ba309a86797c139559579dc3ab4bee9fce5a73df96a        1681  server/src/Models/Dye/ColourDyeMaking.js
 717401ed88b6f558e84d9ab49851db469bba341a49102c05a44b5c10d502ee18        5451  server/src/Models/Dye/DyeFamilyRequests.js
 f33527a4d06d72abfff73b5312f7c340224e89ce851c8ff3c0050bee59c5cb22        2082  server/src/Models/Dye/DyePalette.js
 a72e54349a61b6d160a83e9d8acedfb9b119f14f21270ceff3f5ac4e2971fe78        4868  server/src/Models/Dye/DyeRequests.js
@@ -699,7 +699,7 @@ f29d0190891b6a97f20ab43897cac34dea36ce2335c70a47dac264c397347b38        2767  se
 8ae31406ecccd73fa562ebf3cac4888050cd8a5baa0f14561248a89f9ef5ca34        5144  server/src/Models/Item/ItemEnhance.js
 417abc902f2a3c38513cfc8b307b1cec5aef35782b427d7652f367bfa24d37aa         736  server/src/Models/Item/ItemGrants.js
 cf10da81a59be3f14f8bf670b35a3863509fd8e400187763367596365d58481d        1154  server/src/Models/Item/ItemKey.js
-e63f0305e8fda2b3069a1098012822833a6d3e1daae1f46032adba6bd3c3f85f        3383  server/src/Models/Item/ItemOnItemUse.js
+b33fb0c65e5b40c4b6d7213ee4f745f7344000fff70387bafda69b882638510a        4359  server/src/Models/Item/ItemOnItemUse.js
 e1107b5d629118f5f1849ac36336a7ac19ec938ef8ac6b370b2620726e469b31        7873  server/src/Models/Item/ItemPlacement.js
 0d5798badc8f5f639c2b1c0ca51b08aa86fbfeff5220291c7b10814d8818109d        2627  server/src/Models/Item/ItemRarityUp.js
 0afde9a4b4d9788afc7075eada24007f2cb5c4946a45a512a65281c436a702d5        8446  server/src/Models/Item/ItemRequests.js
@@ -2554,9 +2554,9 @@ de4278208930e12c74d28cdbd9a8614f5c75492a3a4340371b7d1b6461555000         123  se
 4a796c106cb734b65eec50cebfcfc49f9b938a8c5b8386816d4befa15f865b4f         157  server/src/Repos/Char/Tables/TimedEffectTable.js
 ddbb44acdb7994581ffe113c8f5b0e7b970bb6a7049d1a1d51da701952c241e0        2268  server/src/Repos/Char/Tables/UserCharAppearanceTable.js
 b9609bbf5324eb053d1ea87fafdfee624cef51a61c24c1489763ecad0a60e32a         188  server/src/Repos/Char/Tables/UsersHasPetBookBuffsTable.js
-482050aecd7a32f8af2a5e22923e40d1436818de6fcf0921d83459f4b600a34d        8800  server/src/Repos/Db/Db.js
+c1781f374dfd5320f1bb8610aacbcc58b699b7dd59e4ccdd6189d701aaed59cd       10041  server/src/Repos/Db/Db.js
 e8d7af35d58c72b590152a2616ab849773d82a504dad8b02e28f879b0f115e01        3011  server/src/Repos/Db3/Db3Reader.js
-5ad55acc0a953bc61682f7332c4b4a18e2e6c2b0f9ca872b7f203c46e2b1aedf      224244  server/src/Repos/Db3/Db3Repo.js
+a56a003018df71b2660f32f8523125be434ed35e1379bb45e41e42c62edf3dbc      224781  server/src/Repos/Db3/Db3Repo.js
 83b7c29f0937059cc55a51539cfbfe62c9529775bdec4aac915a7a2ae9b39ad2         343  server/src/Repos/Db3/Tables/AbilityChangeTable.js
 46c759abcac80e72daa469ecc3be17a42bd28a380a842d73f86ee82b2ea4eb89         401  server/src/Repos/Db3/Tables/AttendanceRaceRewardTable.js
 bee2641b488ee30422525ec0e2d2f893729135cd5eead14c2c3f2b004be6912e         334  server/src/Repos/Db3/Tables/AttendanceRaceVersionTable.js
@@ -2745,7 +2745,8 @@ ac0339ab5eb84086d7f950af5a6a220aa064566249c30ca4cb8a5dd3ec8df4bb         136  se
 6620bfa5fa7c50fa0cef6671d3a025c8b72fff062bcb4966c9e327c639511115      282762  server/src/Services/Battle/BattleService.js
 5f7de1a1dfcbeef773a29cd18be7611a0a1dc5db13834e3f14a0cdb47bb86b0a       20671  server/src/Services/Battle/CoordService.js
 35f12f68a8e9132763188397cb277e96bffc84ed3237282e7bb31b1d71e9b98f        8412  server/src/Services/Battle/UdpMirrorService.js
-c23812cb82f64a4002168faa95fab27c60a44db0d93ef826401fed686a6859b0      526170  server/src/Services/Char/CharService.js
+d370e7549381c75cd6d1a68e3ab23bf2588d8d447d74ee5ed1b34208ad9b98bc      537781  server/src/Services/Char/CharService.js
+1f80364ca6d4b509ef72f1e99982a0f9ff9ad88b7ec99d834822cd5437165f67        5638  server/src/Services/Char/CharWriteQueue.js
 b4ac0faf10a1a6fa5b15cc94239b3a151abfadd3609d0cc4b2645f4d7035d821       81018  server/src/Services/Gm/GmService.js
 9a2612f8ba1aadaec2a24aae288bf4a321a36da17d144f36c93fd442d4e9f236       26589  server/src/Services/Pvp/ArenaGame.js
 944c39ad233ce42f92b9f86bf5fac6dd8887c9f1b9b63979ab02309563c57a58        4043  server/src/Services/Pvp/FreeDuelGame.js

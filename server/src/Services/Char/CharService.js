@@ -111,6 +111,7 @@ import { HeroPath } from "../../Models/Tags/HeroPath.js";
 import { EXPEDITION_STAGE } from "../../Models/Expedition/ExpeditionStage.js";
 import { ExpeditionSlots } from "../../Models/Expedition/ExpeditionSlots.js";
 import { ExpeditionBonus } from "../../Models/Expedition/ExpeditionBonus.js";
+import { CharWriteQueue } from "./CharWriteQueue.js";
 
 // session.charId (id hex without the leading 08 byte) -> chars.id
 
@@ -164,8 +165,49 @@ export class CharService {
     static RANDOM_DYE_FIRST_ROLL_GOLD = 65080;
     static WORLD_LOAD_STEPS = Object.freeze(["worldLoad1", "worldLoad2", "worldLoad3", "worldLoad4"]);
 
+    // P2-08: the CharService entries that open a write transaction and go through the per-char write queue (CharWriteQueue);
+    // the first list takes the world session's sn first (the char id comes from the picked session), the second the table char id
+    // directly. flushPendingSettingsAsync (shutdown flush of the pending settings, no request) is not queued.
+    static CHAR_WRITE_SN_ENTRIES = Object.freeze([
+        "pushAmpleColourAsync", "pushAmpleCraftAsync", "pushAmpleNewCandidateAsync",
+        "pushCouponShopBuyAsync", "pushCraftCommissionCollectAsync", "pushCraftShopCraftAsync",
+        "pushCustomizePurchaseAsync", "pushDressAmpleColourSaveAsync", "pushDressCartAddAsync",
+        "pushDressCartRemoveAsync", "pushDressItemGrantAsync", "pushDyeApplyAsync",
+        "pushDyeBuyAsync", "pushDyeCashAsync", "pushDyeColorSlotSelectAsync",
+        "pushDyeRandomRollAsync", "pushEnchantAsync", "pushEnchantSlotSwitchAsync",
+        "pushEnchantSlotUnlockAsync", "pushEnhanceAsync", "pushEquipItemAsync",
+        "pushExchangeBuyAsync", "pushExpeditionAssignAsync", "pushExpeditionCollectAsync",
+        "pushFavoriteColoursSaveAsync", "pushGemCombineAsync", "pushGemRollbackAsync",
+        "pushGlossApplyAsync", "pushGrowthMissionRewardClaimAsync", "pushGuildApplyAsync",
+        "pushGuildDisbandAsync", "pushHeroPathClaimAsync", "pushHeroPathKillAsync",
+        "pushHeroPathSeasonClearAsync", "pushHidePartAsync", "pushHideWeaponAsync",
+        "pushInteractionRewardAsync", "pushItemDiscardAsync", "pushItemOnItemUseAsync",
+        "pushItemRarityUpAsync", "pushItemTuningAsync", "pushKeyBindingAsync",
+        "pushLevelPotionApplyAsync", "pushLevelPotionUseAsync", "pushMakeColourDyeAsync",
+        "pushManufactureCraftAsync", "pushMateBodyAsync", "pushMateSelectAsync",
+        "pushMateTraitUpAsync", "pushMeditationClaimAsync", "pushMissionGuideRewardClaimAsync",
+        "pushMoveItemAsync", "pushNpcLookAsync", "pushOrnamentWearAsync",
+        "pushOutfitApplyAsync", "pushOutfitRulesAsync", "pushOutfitSaveAllAsync",
+        "pushOutfitSaveNameAsync", "pushOutfitSlotSelectAsync", "pushPathPickAsync",
+        "pushPatternFavoritesAsync", "pushPatternItemUseAsync", "pushPatternWearAsync",
+        "pushPetCreateAsync", "pushPetPreschoolDepositAsync", "pushPetPreschoolRecallAsync",
+        "pushPetSummonAsync", "pushQuickBulkUseAsync", "pushQuickSlotBindAsync",
+        "pushQuickSlotMoveAsync", "pushQuickSlotUseAsync", "pushRemoveExpiredItemsAsync",
+        "pushRenameEquipSetAsync", "pushSelectEquipSetAsync", "pushSelectGachaDrawAsync",
+        "pushSelectGachaTakeAsync", "pushSelectPackageChoiceAsync", "pushSetQuickSlotAsync",
+        "pushSkillEnhanceChargeAsync", "pushSkillEnhanceCommitAsync", "pushSkillEnhanceFeedAsync",
+        "pushSkillEnhanceSelectAsync", "pushSortItemsAsync", "pushSpiritInjectionAsync",
+        "pushSpiritSlotUnlockAsync", "pushStorageExpansionUseAsync", "pushTitleColourAsync",
+        "pushTitleEquipAsync", "pushTrainSkillAsync", "pushUseItemAsync",
+        "pushVocationCouponUseAsync", "pushWeaponEffectAsync", "pushWeaponSynthesisAsync",
+        "pushWorldLoad4Async", "saveChatTabAsync", "saveConsoleVariableAsync",
+        "savePhotoPresetAsync", "savePostProcessingPresetAsync", "saveUiOptionAsync",
+    ]);
+    static CHAR_WRITE_CHARID_ENTRIES = Object.freeze(["endHeroPathAsync"]);
+
     // evQueue = the scheduler's event queue (EvQueue) the flows raise their events into
-    constructor({ logger, runtime, worldTopic, villageTopic, partyTopic, db, userRepo, charRepo, itemRepo, shareRepo, eventRepo, db3Repo, activityRepo, statRankings, evQueue }) {
+    // charWriteQueue = optional overrides of the per-char write queue ({ maxPending, waitWarnMs }), tests only
+    constructor({ logger, runtime, worldTopic, villageTopic, partyTopic, db, userRepo, charRepo, itemRepo, shareRepo, eventRepo, db3Repo, activityRepo, statRankings, evQueue, charWriteQueue }) {
         this._logger = logger;
         this._runtime = runtime;
         this._worldTopic = worldTopic;
@@ -185,6 +227,42 @@ export class CharService {
         // the settings uploads not yet committed, by char id -> column -> JSON text (the last uploaded value wins); a save
         // that fails stays here and is written again before the server exits (flushPendingSettingsAsync)
         this._pendingSettings = new Map();
+        // P2-08: per-char serial queue of the write entries (same char one at a time in arrival order, different chars independent)
+        const queueOptions = charWriteQueue ?? {};
+        this._charWriteQueue = new CharWriteQueue({
+            logger,
+            maxPending: queueOptions.maxPending,
+            waitWarnMs: queueOptions.waitWarnMs,
+            queueWaitScope: typeof db?.withQueueWaitAsync === "function" ? (enqueuedAt, task) => db.withQueueWaitAsync(enqueuedAt, task) : null,
+        });
+        this._wrapCharWriteEntries();
+    }
+
+    // P2-08: wraps the write entries of CHAR_WRITE_SN_ENTRIES / CHAR_WRITE_CHARID_ENTRIES in the char's queue turn; the entry
+    // itself is unchanged and an entry called inside a running turn of the same char runs at once (CharWriteQueue reentrancy)
+    _wrapCharWriteEntries() {
+        for (const name of CharService.CHAR_WRITE_SN_ENTRIES) {
+            const entry = this[name];
+            this[name] = async (sn, ...args) => {
+                const charId = this._charIdOfSn(sn);
+                if (charId === null) return await entry.call(this, sn, ...args);
+                return await this._charWriteQueue.runAsync(charId, name, () => entry.call(this, sn, ...args));
+            };
+        }
+        for (const name of CharService.CHAR_WRITE_CHARID_ENTRIES) {
+            const entry = this[name];
+            this[name] = async (charId, ...args) => {
+                if (charId === null || charId === undefined) return await entry.call(this, charId, ...args);
+                return await this._charWriteQueue.runAsync(BigInt(charId), name, () => entry.call(this, charId, ...args));
+            };
+        }
+    }
+
+    // the table char id of the picked character of the session, null when no character is picked (the entry answers nothing itself)
+    _charIdOfSn(sn) {
+        const session = this._worldTopic.session(sn);
+        if (session === null || session === undefined || session.charId === null || session.charId === undefined) return null;
+        return tableCharId(session.charId);
     }
 
     _rememberPendingSetting(charId, column, text) {
@@ -287,9 +365,10 @@ export class CharService {
                 return;
             }
             const before = await this._statAnswers2Async(charId);
+            const wearState = await this._readWearStateAsync(charId);
             const trans = await this._db.beginAsync();
             try {
-                await wearItemAsync(trans, this._charRepo, charId, equipPart, item);
+                await wearItemAsync(trans, this._charRepo, charId, equipPart, item, wearState);
                 await trans.commitAsync();
             } catch (error) {
                 await trans.rollbackAsync();
@@ -2241,13 +2320,14 @@ export class CharService {
             this._logger.log(`world <- ${label} refused, no room (sn=${sn})`);
             return null;
         }
+        const wearState = isPackage ? null : await this._readWearStateAsync(charId);
         const trans = await this._db.beginAsync();
         let itemRows;
         try {
             if (isCoupon) await this._itemRepo.updateConsumedItemAsync(trans, couponUid, 1);
             else await this._userRepo.updateUserAsync(trans, { ...user, [walletColumn]: user[walletColumn] - BigInt(price.price) });
             itemRows = await this._writeItemGrantAsync(trans, charId, plan);
-            if (!isPackage) await this._wearItemAsync(trans, charId, equipPart, itemRows.at(-1));
+            if (!isPackage) await this._wearItemAsync(trans, charId, equipPart, itemRows.at(-1), wearState);
             await trans.commitAsync();
         } catch (error) {
             await trans.rollbackAsync();
@@ -2953,9 +3033,10 @@ export class CharService {
         const forcedPart = forced === null ? null : wornBefore.find(worn => worn.item_id === forced.id).part;
         if (forcedClass !== null && forced === null) issues.push(`the season's forced item ${forcedClass} is not worn: nothing taken off`);
         if (departedAt === null) issues.push(`the season battle has no departure time: ${plan.seasonQuest.quest_key} keeps its last played time`);
+        const wearState = forced === null ? null : await this._readWearStateAsync(charId);
         const trans = await this._db.beginAsync();
         try {
-            if (forced !== null) await wearItemAsync(trans, this._charRepo, charId, forcedPart, null);
+            if (forced !== null) await wearItemAsync(trans, this._charRepo, charId, forcedPart, null, wearState);
             if (departedAt !== null) await this._charRepo.updateCharQuestLastPlayedAtAsync(trans, charId, plan.seasonQuest.quest_key, BigInt(departedAt));
             await trans.commitAsync();
         } catch (error) {
@@ -3727,6 +3808,7 @@ export class CharService {
                         const index = newRows.findIndex(row => row.val.item_class_key === itemClass);
                         if (index === -1) throw new Error(`preset item ${itemClass} was not given`);
                         const [item] = newRows.splice(index, 1);
+                        // P2-07: the reads stay in the transaction: plan.writeAsync above rewrites the set's quick_slots, so the equip set is read after it
                         await wearItemAsync(trans, this._charRepo, charId, equipPart, item);
                     }
                     await trans.commitAsync();
@@ -4006,6 +4088,7 @@ export class CharService {
         const written = await leftHand.grant.writeAsync(trans);
         const item = written.slice(leftHand.grant.stackRows.length).find(row => row.val.item_class_key === leftHand.next.itemClass);
         if (item === undefined) throw new Error(`hero path left-hand item ${leftHand.next.itemClass} was not given`);
+        // P2-07: the reads stay in the transaction: the callers write the chars row (level/exp/ap, vocation, titles) before this wear
         await wearItemAsync(trans, this._charRepo, charId, leftHand.next.equipPart, item);
         return written;
     }
@@ -4929,11 +5012,12 @@ export class CharService {
                 return;
             }
             let addedRows;
+            // P2-07: the account's char ids are read before the transaction (users_has_chars is not written by it; only a char's creation or deletion changes those rows)
+            const memberIds = await this._userRepo.selectUserCharIdsAsync(this._db, userId);
             const trans = await this._db.beginAsync();
             try {
                 await this._userRepo.updateCollectedExpeditionMissionAsync(trans, userId, done.slot_no, done.mission_key);
                 await this._userRepo.updateUserAsync(trans, rewardedUser);
-                const memberIds = await this._userRepo.selectUserCharIdsAsync(trans, userId);
                 await this._charRepo.updateCollectedExpeditionMembersAsync(trans, memberIds, done.slot_no);
                 addedRows = await added.writeAsync(trans);
                 await trans.commitAsync();
@@ -5340,9 +5424,16 @@ export class CharService {
         }
     }
 
-    /** wearItemAsync through the transaction @param {Trans} trans @param {bigint} charId @param {number} equipPart @param {{ id: bigint, val: object } | null} item */
-    async _wearItemAsync(trans, charId, equipPart, item) {
-        await wearItemAsync(trans, this._charRepo, charId, equipPart, item);
+    /** the char and its equip set wearItemAsync reads: read before beginAsync (P2-07, consistent under the P2-08 per-char write queue) @param {bigint} charId */
+    async _readWearStateAsync(charId) {
+        const char = CharacterRows.fromRow(await this._charRepo.selectCharAsync(null, charId));
+        const equipSet = CharacterRows.fromRow(await this._charRepo.selectEquipSetAsync(null, char.equip_set_id));
+        return { char, equipSet };
+    }
+
+    /** wearItemAsync through the transaction @param {Trans} trans @param {bigint} charId @param {number} equipPart @param {{ id: bigint, val: object } | null} item @param {{ char: object, equipSet: object } | null} [state] _readWearStateAsync, null = read through the Trans */
+    async _wearItemAsync(trans, charId, equipPart, item, state = null) {
+        await wearItemAsync(trans, this._charRepo, charId, equipPart, item, state);
     }
 
     /**
@@ -5356,10 +5447,11 @@ export class CharService {
         const { AvatarSynthesis, CharLook, CharStats, QuickSlotRefresh, UpsertItems, WornItems } = TagManager;
         const wornBefore = await this._itemRepo.selectWornPartsAsync(charId);
         EquipmentSetState.inStep2(session, wornBefore, await this._itemRepo.selectSetItemsAsync(charId));
+        const wearState = changes.length === 0 ? null : await this._readWearStateAsync(charId);
         const trans = await this._db.beginAsync();
         try {
             for (const { item, isRewritten } of changes) if (isRewritten) await this._itemRepo.updateItemAsync(trans, ItemRows.toRow(item));
-            for (const { equipPart, item } of changes) await this._wearItemAsync(trans, charId, equipPart, item);
+            for (const { equipPart, item } of changes) await this._wearItemAsync(trans, charId, equipPart, item, wearState);
             await trans.commitAsync();
         } catch (error) {
             await trans.rollbackAsync();
@@ -5498,6 +5590,61 @@ export class CharService {
             const usedRows = await this._rowsAfterOneUseAsync([emptyAmple]);
             this._worldTopic.pushWorld(sn, [DyeAmpleColoured.serialize(colour)], String(TagManager.tagOf(DyeAmpleColoured)));
             this._worldTopic.pushWorld(sn, [UpsertItems.serialize(await ItemHandler.withEnchantLinesAsync(this._db3Repo, [...usedRows.rows, ...granted]), this._runtime.nowDotNetTicksText(), usedRows.usedUp)], String(TagManager.tagOf(UpsertItems)));
+        } catch (error) {
+            this._logger.logError(`${label} of sn=${sn} failed`, error);
+        }
+    }
+
+    /**
+     * a random empty dye ampoule used from the bag on no item (ItemOnItemUse.DYE_RANDOM_EMPTY, client use 2027-01-02): one piece used
+     * and the coloured ample MakeColorAmpleInfo names for it given with its bind type, the colour rolled uniformly out of
+     * ColourDyeMaking.CANDIDATE_COLOURS distinct candidates drawn from the db3 DressAmpleColorTable; DyeAmpleColoured the colour,
+     * UpsertItems the used empty ample and the new ample, as pushAmpleColourAsync. No MakeColorAmpleInfo row, no colour table or no
+     * room = no answer
+     * @param {string} sn @param {bigint} charId @param {object} used the held empty ample row @param {string} label
+     */
+    async _pushDyeEmptyRandomAsync(sn, charId, used, label) {
+        const { DyeAmpleColoured, UpsertItems } = TagManager;
+        const usedClass = used.val.item_class_key;
+        try {
+            const make = ColourDyeMaking.makeOf(await this._db3Repo.selectColourAmpleMakesAsync(), usedClass);
+            if (make === null) {
+                this._logger.log(`world <- ${label}: ${usedClass} has no MakeColorAmpleInfo row -> no answer (sn=${sn})`);
+                return;
+            }
+            const palette = await this._db3Repo.selectDressAmpleColoursAsync();
+            const candidates = [];
+            for (let tries = 0; candidates.length < Math.min(ColourDyeMaking.CANDIDATE_COLOURS, palette.length) && tries < 1000; tries += 1) {
+                const drawn = palette[this._runtime.randomInt(0, palette.length)];
+                if (!candidates.includes(drawn)) candidates.push(drawn);
+            }
+            if (candidates.length === 0) {
+                this._logger.log(`world <- ${label}: no DressAmpleColorTable colour to roll -> no answer (sn=${sn})`);
+                return;
+            }
+            const colour = candidates[this._runtime.randomInt(0, candidates.length)];
+            this._logger.log(`open: the empty ample's colour is a uniform pick of the ${candidates.length} candidates drawn from the db3 DressAmpleColorTable (${palette.length} colours) (sn=${sn})`);
+            const colourClass = make.color_ample_item_class;
+            const val = ColourDyeMaking.colourDyeVal(colourClass, colour);
+            const plan = await this._planItemGrantAsync(charId, { itemClass: colourClass, quantity: ColourDyeMaking.COLOUR_DYES_MADE, isBound: ColourDyeMaking.isBound(make), val }, this._runtime.nowUnixMs());
+            if (plan === null) {
+                this._logger.log(`world <- ${label} refused, no room for ${colourClass} -> no answer (sn=${sn})`);
+                return;
+            }
+            const trans = await this._db.beginAsync();
+            let granted;
+            try {
+                await this._itemRepo.updateConsumedItemAsync(trans, used.id, ColourDyeMaking.EMPTY_DYES_USED);
+                granted = await this._writeItemGrantAsync(trans, charId, plan);
+                await trans.commitAsync();
+            } catch (error) {
+                await trans.rollbackAsync();
+                throw error;
+            }
+            const usedRows = await this._rowsAfterOneUseAsync([used]);
+            this._worldTopic.pushWorld(sn, [DyeAmpleColoured.serialize(colour)], String(TagManager.tagOf(DyeAmpleColoured)));
+            this._worldTopic.pushWorld(sn, [UpsertItems.serialize(await ItemHandler.withEnchantLinesAsync(this._db3Repo, [...usedRows.rows, ...granted]), this._runtime.nowDotNetTicksText(), usedRows.usedUp)], String(TagManager.tagOf(UpsertItems)));
+            this._logger.log(`world <- ${label}: ${usedClass} rolled colour ${colour} (#${colour.toString(16).padStart(6, "0")}) -> ${colourClass} (sn=${sn})`);
         } catch (error) {
             this._logger.logError(`${label} of sn=${sn} failed`, error);
         }
@@ -5827,6 +5974,10 @@ export class CharService {
             }
             if (variant === VARIANT.BUFF_TICKET) {
                 await this._pushBuffTicketUseAsync(sn, charId, used, BuffTicket.of(usedClass), label);
+                return;
+            }
+            if (variant === VARIANT.DYE_RANDOM_EMPTY) {
+                await this._pushDyeEmptyRandomAsync(sn, charId, used, label);
                 return;
             }
             const announce = ItemUseAnnounce.serialize(usedClass);
@@ -7674,15 +7825,17 @@ async function writeMoveItemAsync(trans, itemRepo, { itemId, tabNo, slotIdx, mov
 
 /**
  * the item goes on the part, null takes off what is there; an item worn on another part leaves that part. A set part is
- * written into the set in use with the item's slots, any other part into its chars column; read and written through the Trans
- * @param {Trans} trans @param {CharRepo} charRepo @param {bigint} charId @param {number} equipPart @param {{ id: bigint, val: object } | null} item
+ * written into the set in use with the item's slots, any other part into its chars column; read and written through the Trans.
+ * state = _readWearStateAsync read before the transaction (P2-07): the reads leave the transaction, the writes stay; a later wear in
+ * the same transaction gets the state as the written rows read back; null = read through the Trans as before
+ * @param {Trans} trans @param {CharRepo} charRepo @param {bigint} charId @param {number} equipPart @param {{ id: bigint, val: object } | null} item @param {{ char: object, equipSet: object } | null} [state]
  */
-async function wearItemAsync(trans, charRepo, charId, equipPart, item) {
+async function wearItemAsync(trans, charRepo, charId, equipPart, item, state = null) {
     const partName = EquipPart.nameOf(equipPart);
-    const char = CharacterRows.fromRow(await charRepo.selectCharAsync(trans, charId));
+    const char = state === null ? CharacterRows.fromRow(await charRepo.selectCharAsync(trans, charId)) : state.char;
     const isSetPart = EquipPart.setNames.includes(partName);
     if (!isSetPart && !(`${partName}_item_id` in char)) throw new Error(`equip part ${equipPart} has no column`);
-    const equipSet = CharacterRows.fromRow(await charRepo.selectEquipSetAsync(trans, char.equip_set_id));
+    const equipSet = state === null ? CharacterRows.fromRow(await charRepo.selectEquipSetAsync(trans, char.equip_set_id)) : state.equipSet;
     const itemId = item === null ? null : item.id;
     const setParts = Object.fromEntries(EquipPart.setNames.map(name => [name, itemId !== null && String(equipSet[name]?.item_id) === String(itemId) ? null : equipSet[name]]));
     const charParts = Object.fromEntries(Object.entries(char).map(([column, value]) =>
@@ -7694,4 +7847,8 @@ async function wearItemAsync(trans, charRepo, charId, equipPart, item) {
     }
     await charRepo.updateEquipSetAsync(trans, CharacterRows.toEquipSetRow({ ...equipSet, ...setParts }));
     await charRepo.updateCharAsync(trans, CharacterRows.toCharRow(charParts));
+    if (state !== null) {
+        state.char = CharacterRows.fromRow(CharacterRows.toCharRow(charParts));
+        state.equipSet = CharacterRows.fromRow(CharacterRows.toEquipSetRow({ ...equipSet, ...setParts }));
+    }
 }

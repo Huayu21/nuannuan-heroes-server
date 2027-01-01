@@ -8,6 +8,8 @@ export class ColourDyeMaking {
     static EMPTY_DYES_USED = 1;
     static COLOUR_DYES_MADE = 1;
     static COLOUR_CHANNELS = 6;
+    // a random empty ample's use rolls one colour out of this many candidates (the item's "以均等機率從6種顏色中選擇一種")
+    static CANDIDATE_COLOURS = 6;
 
     /** @param {ColourAmpleMakeTable[]} rows @param {string} emptyClass @returns {ColourAmpleMakeTable | null} */
     static makeOf(rows, emptyClass) {
